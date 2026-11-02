@@ -41,7 +41,7 @@ export default function EmployeeDashboard() {
   const [totalPresentCount, setTotalPresentCount] = useState<number>(0);
   const [remainingLeave, setRemainingLeave] = useState<number>(12);
   const [leaveForm, setLeaveForm] = useState({ leaveType: 'Cuti Tahunan', startDate: '', endDate: '', reason: '' });
-  
+
   // State Geolocation Validation (ATT-06)
   const [currentGps, setCurrentGps] = useState<{
     lat: number;
@@ -105,8 +105,8 @@ export default function EmployeeDashboard() {
       if (resBal.data?.balance !== undefined) {
         setRemainingLeave(resBal.data.balance);
       }
-    } catch (error) {
-      console.error('Gagal mengambil status dashboard');
+    } catch {
+      // Gagal mengambil data
     }
   };
 
@@ -118,9 +118,9 @@ export default function EmployeeDashboard() {
 
   if (loading) {
     return (
-      <div className="h-full flex flex-col items-center justify-center">
-        <div className="w-12 h-12 border-4 border-[#0052FF] border-t-transparent rounded-full animate-spin mb-4 shadow-lg shadow-blue-500/50"></div>
-        <p className="text-gray-700 font-bold tracking-wide">Sinkronisasi Ruang Kerja...</p>
+      <div className="h-full flex flex-col items-center justify-center p-12">
+        <div className="w-10 h-10 border-4 border-brand-primary border-t-transparent rounded-full motion-safe:animate-spin mb-4" />
+        <p className="text-brand-ink font-medium text-sm">Sinkronisasi Ruang Kerja…</p>
       </div>
     );
   }
@@ -138,13 +138,13 @@ export default function EmployeeDashboard() {
           employeeId: currentEmployeeId,
           date: new Date().toISOString().split('T')[0],
           checkIn: new Date().toISOString(),
-          status: 'PRESENT', // Backend otomatis set LATE jika lewat 09:15 WIB
+          status: 'PRESENT',
           location: locationStr,
         });
-        toast.success(`Check-In berhasil! ${locationStr}`);
+        toast.success(`Check-In berhasil (${locationStr})`);
         fetchDashboardData();
-      } catch (error) {
-        toast.error('Gagal mencatat kehadiran.');
+      } catch {
+        toast.error('Gagal mencatat kehadiran');
       } finally {
         setIsSubmitting(false);
       }
@@ -157,7 +157,7 @@ export default function EmployeeDashboard() {
           const lng = pos.coords.longitude;
           const distance = calculateDistanceInMeters(lat, lng, OFFICE_LAT, OFFICE_LNG);
           const inRadius = distance <= MAX_OFFICE_RADIUS_METERS;
-          
+
           setCurrentGps({
             lat,
             lng,
@@ -166,7 +166,7 @@ export default function EmployeeDashboard() {
           });
 
           const distanceLabel = distance < 1000 ? `${distance} m` : `${(distance / 1000).toFixed(1)} km`;
-          const locString = `GPS (${distanceLabel} dari kantor - ${inRadius ? 'Valid Radius Kantor' : 'Presensi WFH/Remote'})`;
+          const locString = `GPS (${distanceLabel} dari kantor, ${inRadius ? 'Valid Radius Kantor' : 'Presensi WFH/Remote'})`;
 
           performCheckIn(locString);
         },
@@ -188,10 +188,10 @@ export default function EmployeeDashboard() {
       await api.patch(`/attendances/${todayAttendance.id}`, {
         checkOut: new Date().toISOString(),
       });
-      toast.success('Presensi kepulangan (Check-Out) berhasil dicatat. Selamat beristirahat!');
+      toast.success('Presensi kepulangan (Check-Out) berhasil dicatat');
       fetchDashboardData();
-    } catch (error) {
-      toast.error('Gagal mencatat check-out.');
+    } catch {
+      toast.error('Gagal mencatat check-out');
     } finally {
       setIsSubmitting(false);
     }
@@ -208,11 +208,11 @@ export default function EmployeeDashboard() {
         employeeId: currentEmployeeId,
         ...leaveForm,
       });
-      toast.success('Pengajuan cuti meluncur ke HR!');
+      toast.success('Pengajuan cuti berhasil dikirim ke HR');
       setLeaveForm({ leaveType: 'Cuti Tahunan', startDate: '', endDate: '', reason: '' });
       fetchDashboardData();
-    } catch (error) {
-      toast.error('Gagal memproses pengajuan cuti.');
+    } catch {
+      toast.error('Gagal memproses pengajuan cuti');
     } finally {
       setIsSubmitting(false);
     }
@@ -230,122 +230,126 @@ export default function EmployeeDashboard() {
     : '';
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
-      
-      {/* HEADER SECTION (GLASS EFFECT) */}
-      <div className="bg-white/40 backdrop-blur-xl border border-white/50 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] flex justify-between items-center">
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+      {/* HEADER SECTION */}
+      <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <p className="text-sm font-bold text-[#0052FF] tracking-widest uppercase mb-1">{roleName}</p>
-          <h1 className="text-4xl font-extrabold text-[#1A1A1A] tracking-tight">
+          <span className="inline-block text-xs font-medium text-brand-primary bg-brand-primary-light px-2.5 py-0.5 rounded-md mb-2">
+            {roleName}
+          </span>
+          <h1 className="text-xl md:text-2xl font-semibold text-brand-ink-dark tracking-tight">
             Selamat datang, {employeeName.split(' ')[0]}
           </h1>
         </div>
-        <div className="text-right hidden md:block">
-          <p className="text-gray-600 font-medium">Hari ini</p>
-          <p className="text-xl font-bold text-[#1A1A1A]">{todayFormatted}</p>
+        <div className="text-left md:text-right">
+          <p className="text-xs text-brand-ink-light">Hari ini</p>
+          <p className="text-sm font-medium text-brand-ink-dark">{todayFormatted}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* WIDGET KIRI: PRESENSI TERMINAL */}
-        <div className="lg:col-span-5 space-y-8">
-          <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] relative overflow-hidden group">
-            <div className="absolute top-[-50%] left-[-50%] w-[200%] h-[200%] bg-gradient-to-br from-white/40 to-transparent rotate-45 transform pointer-events-none"></div>
-            
-            <div className="flex justify-between items-center mb-4 relative z-10">
-              <h2 className="text-2xl font-extrabold text-[#1A1A1A]">Terminal Kehadiran</h2>
-              
+        <div className="lg:col-span-5 space-y-6">
+          <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-base md:text-lg font-semibold text-brand-ink-dark">Terminal Kehadiran</h2>
+
               {/* Badge Validasi Radius Geolocation (ATT-06) */}
               {currentGps ? (
-                <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                   currentGps.isWithinOffice
-                    ? 'bg-green-50 text-green-700 border-green-200'
-                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-brand-primary-light text-brand-primary border-brand-line'
                 }`}>
                   {currentGps.isWithinOffice ? 'Dalam radius kantor' : `${(currentGps.distanceMeters / 1000).toFixed(1)} km (WFH)`}
                 </span>
               ) : (
-                <span className="px-3 py-1 bg-gray-50 text-gray-500 rounded-full text-xs font-bold border border-gray-200">
-                  Mencari lokasi...
+                <span className="px-2.5 py-0.5 bg-brand-surface-secondary text-brand-ink-light rounded-full text-xs font-medium border border-brand-line">
+                  Mencari lokasi…
                 </span>
               )}
             </div>
-            
+
             {/* Status Hari Ini Banner */}
-            <div className="mb-6 p-4 rounded-2xl bg-white/40 border border-white/60 text-sm relative z-10">
+            <div className="mb-6 p-4 rounded-lg bg-brand-surface-secondary border border-brand-line text-sm">
               {!hasCheckedIn ? (
-                <p className="font-bold text-gray-700">Anda belum melakukan check-in hari ini.</p>
+                <p className="font-medium text-brand-ink">Anda belum melakukan check-in hari ini.</p>
               ) : !hasCheckedOut ? (
                 <div>
-                  <p className="font-bold text-green-700">Masuk: <span className="underline">{checkInTimeStr}</span> (Aktif bertugas)</p>
+                  <p className="font-medium text-emerald-700">Masuk: <span className="underline tabular-nums">{checkInTimeStr}</span> (Aktif bertugas)</p>
                   {todayAttendance?.location && (
-                    <p className="text-xs text-gray-500 font-medium mt-1">{todayAttendance.location}</p>
+                    <p className="text-xs text-brand-ink-light mt-1">{todayAttendance.location}</p>
                   )}
                 </div>
               ) : (
-                <p className="font-bold text-[#0052FF]">Selesai: Masuk {checkInTimeStr} — Pulang {checkOutTimeStr}</p>
+                <p className="font-medium text-brand-primary tabular-nums">Selesai: Masuk {checkInTimeStr}, Pulang {checkOutTimeStr}</p>
               )}
             </div>
 
-            <div className="flex flex-col gap-4 relative z-10">
-              
+            <div className="flex flex-col gap-3">
               {/* Tombol Check-In */}
-              <button 
+              <button
+                type="button"
                 onClick={handleCheckIn}
                 disabled={isSubmitting || hasCheckedIn}
-                className={`w-full py-5 rounded-2xl font-bold text-lg transition-all duration-300 flex items-center justify-center gap-3 ${
+                className={`w-full h-11 rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 active:scale-[0.98] ${
                   hasCheckedIn
-                    ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-[#0052FF] to-blue-500 text-white hover:shadow-[0_8px_30px_rgb(0,82,255,0.4)] transform hover:-translate-y-1'
+                    ? 'bg-brand-surface-secondary text-brand-ink-light border border-brand-line cursor-not-allowed opacity-60'
+                    : 'bg-brand-primary text-white hover:bg-brand-primary-hover'
                 }`}
               >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
-                {hasCheckedIn ? `Sudah Masuk (${checkInTimeStr})` : 'Check-In Masuk (GPS Validated)'}
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                </svg>
+                <span className="whitespace-nowrap">{hasCheckedIn ? `Sudah Masuk (${checkInTimeStr})` : 'Check-In Masuk (GPS Validated)'}</span>
               </button>
-              
+
               {/* Tombol Check-Out */}
-              <button 
+              <button
+                type="button"
                 onClick={handleCheckOut}
                 disabled={isSubmitting || !hasCheckedIn || hasCheckedOut}
-                className={`w-full py-5 rounded-2xl font-bold text-lg transition-all duration-300 flex items-center justify-center gap-3 ${
+                className={`w-full h-11 rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 active:scale-[0.98] ${
                   !hasCheckedIn || hasCheckedOut
-                    ? 'bg-white/40 text-gray-400 border border-white/60 cursor-not-allowed backdrop-blur-md'
-                    : 'bg-[#1A1A1A] hover:bg-black text-white hover:shadow-lg transform hover:-translate-y-1'
+                    ? 'bg-brand-surface-secondary text-brand-ink-light border border-brand-line cursor-not-allowed opacity-60'
+                    : 'bg-brand-ink-dark text-brand-surface hover:opacity-90'
                 }`}
               >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                {hasCheckedOut ? `Sudah Pulang (${checkOutTimeStr})` : 'Check-Out Pulang'}
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                <span className="whitespace-nowrap">{hasCheckedOut ? `Sudah Pulang (${checkOutTimeStr})` : 'Check-Out Pulang'}</span>
               </button>
             </div>
           </div>
 
           {/* MINI STATS WIDGET DINAMIS */}
           <div className="grid grid-cols-2 gap-4">
-            <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-6 rounded-[2rem] shadow-sm">
-              <p className="text-sm text-gray-600 font-bold mb-1">Sisa Cuti Aktif</p>
-              <p className="text-3xl font-extrabold text-[#1A1A1A]">{remainingLeave} <span className="text-base text-gray-500 font-medium">Hari</span></p>
+            <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-5">
+              <p className="text-xs text-brand-ink-light mb-1">Sisa Cuti Aktif</p>
+              <p className="text-2xl font-semibold text-brand-ink-dark tabular-nums">{remainingLeave} <span className="text-sm font-normal text-brand-ink-light">Hari</span></p>
             </div>
-            <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-6 rounded-[2rem] shadow-sm">
-              <p className="text-sm text-gray-600 font-bold mb-1">Total Kehadiran</p>
-              <p className="text-3xl font-extrabold text-green-600">{totalPresentCount} <span className="text-base text-green-600/70 font-medium">Hari</span></p>
+            <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-5">
+              <p className="text-xs text-brand-ink-light mb-1">Total Kehadiran</p>
+              <p className="text-2xl font-semibold text-emerald-600 tabular-nums">{totalPresentCount} <span className="text-sm font-normal text-brand-ink-light">Hari</span></p>
             </div>
           </div>
         </div>
 
         {/* WIDGET KANAN: FORM CUTI CEPAT */}
         <div className="lg:col-span-7">
-          <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)]">
-            <h2 className="text-2xl font-extrabold text-[#1A1A1A] mb-2">Pengajuan Cuti Cepat</h2>
-            <p className="text-gray-600 font-medium text-sm mb-6">Ajukan permohonan izin atau libur tahunan langsung ke manajemen.</p>
+          <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6 md:p-8">
+            <h2 className="text-base md:text-lg font-semibold text-brand-ink-dark mb-1">Pengajuan Cuti Cepat</h2>
+            <p className="text-brand-ink-light text-sm mb-6">Ajukan permohonan izin atau libur tahunan langsung ke manajemen.</p>
 
-            <form onSubmit={handleLeaveSubmit} className="space-y-6">
+            <form onSubmit={handleLeaveSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">Tipe Cuti</label>
-                <select 
+                <label htmlFor="leave-type" className="block text-xs font-medium text-brand-ink mb-1.5">Tipe Cuti</label>
+                <select
+                  id="leave-type"
                   value={leaveForm.leaveType}
                   onChange={(e) => setLeaveForm({ ...leaveForm, leaveType: e.target.value })}
-                  className="w-full px-5 py-4 bg-white/50 border border-white/60 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#0052FF] text-[#1A1A1A] font-medium transition-all"
+                  className="w-full h-10 px-3.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
                   <option value="Cuti Tahunan">Cuti Tahunan</option>
                   <option value="Sakit">Sakit / Istirahat Medis</option>
@@ -356,52 +360,53 @@ export default function EmployeeDashboard() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">Tanggal Mulai</label>
-                  <input 
-                    type="date" 
+                  <label htmlFor="start-date" className="block text-xs font-medium text-brand-ink mb-1.5">Tanggal Mulai</label>
+                  <input
+                    id="start-date"
+                    type="date"
                     required
                     value={leaveForm.startDate}
                     onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value })}
-                    className="w-full px-5 py-4 bg-white/50 border border-white/60 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#0052FF] text-[#1A1A1A] font-medium transition-all"
+                    className="w-full h-10 px-3.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">Tanggal Berakhir</label>
-                  <input 
-                    type="date" 
+                  <label htmlFor="end-date" className="block text-xs font-medium text-brand-ink mb-1.5">Tanggal Berakhir</label>
+                  <input
+                    id="end-date"
+                    type="date"
                     required
                     value={leaveForm.endDate}
                     onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })}
-                    className="w-full px-5 py-4 bg-white/50 border border-white/60 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#0052FF] text-[#1A1A1A] font-medium transition-all"
+                    className="w-full h-10 px-3.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary tabular-nums"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">Alasan Pengajuan</label>
-                <textarea 
-                  rows={3} 
+                <label htmlFor="leave-reason" className="block text-xs font-medium text-brand-ink mb-1.5">Alasan Pengajuan</label>
+                <textarea
+                  id="leave-reason"
+                  rows={3}
                   required
-                  placeholder="Jelaskan kebutuhan cuti Anda..."
+                  placeholder="Jelaskan kebutuhan cuti Anda…"
                   value={leaveForm.reason}
                   onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
-                  className="w-full px-5 py-4 bg-white/50 border border-white/60 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#0052FF] text-[#1A1A1A] font-medium placeholder-gray-400 transition-all resize-none"
-                ></textarea>
+                  className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark placeholder:text-brand-ink-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary resize-none"
+                />
               </div>
 
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 disabled={isSubmitting}
-                className="w-full py-5 bg-[#1A1A1A] hover:bg-black text-white font-bold rounded-2xl text-lg hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 disabled:opacity-70"
+                className="w-full h-11 bg-brand-ink-dark text-brand-surface font-medium rounded-lg text-sm hover:opacity-90 active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-50"
               >
-                {isSubmitting ? 'Mengirim pengajuan...' : 'Kirim pengajuan cuti'}
+                <span className="whitespace-nowrap">{isSubmitting ? 'Mengirim pengajuan...' : 'Kirim pengajuan cuti'}</span>
               </button>
             </form>
           </div>
         </div>
-
       </div>
-
     </div>
   );
 }

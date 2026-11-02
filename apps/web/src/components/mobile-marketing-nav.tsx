@@ -31,7 +31,7 @@ export default function MobileMarketingNav() {
         aria-controls="mobile-site-navigation"
         aria-expanded={isOpen}
         aria-label={isOpen ? "Tutup navigasi" : "Buka navigasi utama"}
-        className="hris-marketing-menu-toggle"
+        className="hris-marketing-menu-toggle focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50"
         onClick={() => setIsOpen((open) => !open)}
         type="button"
       >
@@ -48,16 +48,16 @@ export default function MobileMarketingNav() {
           id="mobile-site-navigation"
           role="navigation"
         >
-          <a href="#features" onClick={closeMenu}>
+          <a className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="#features" onClick={closeMenu}>
             Fitur
           </a>
-          <a href="#pricing" onClick={closeMenu}>
+          <a className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="#pricing" onClick={closeMenu}>
             Harga
           </a>
-          <a href="#about" onClick={closeMenu}>
+          <a className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="#about" onClick={closeMenu}>
             Tentang Kami
           </a>
-          <Link href="/login" onClick={closeMenu}>
+          <Link className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="/login" onClick={closeMenu}>
             Masuk
           </Link>
         </div>

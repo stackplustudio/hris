@@ -99,7 +99,7 @@ export default function DashboardShell({
                 return (
                   <Link
                     aria-current={isActive ? 'page' : undefined}
-                    className="hris-nav-link"
+                    className="hris-nav-link focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt"
                     href={item.href}
                     key={item.href}
                     onClick={() => setIsMobileNavOpen(false)}
@@ -114,7 +114,11 @@ export default function DashboardShell({
         </nav>
 
         <div className="hris-sidebar-footer">
-          <button className="hris-logout" onClick={onLogout} type="button">
+          <button
+            className="hris-logout focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
+            onClick={onLogout}
+            type="button"
+          >
             <LogOut aria-hidden="true" size={20} strokeWidth={1.8} />
             <span>Keluar akun</span>
           </button>
@@ -128,7 +132,7 @@ export default function DashboardShell({
               aria-controls="primary-navigation"
               aria-expanded={isMobileNavOpen}
               aria-label={isMobileNavOpen ? 'Tutup menu' : 'Buka menu'}
-              className="hris-menu-toggle"
+              className="hris-menu-toggle focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
               onClick={() => setIsMobileNavOpen((isOpen) => !isOpen)}
               type="button"
             >

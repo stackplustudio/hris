@@ -2,6 +2,14 @@
 
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
+import {
+  Copy,
+  Download,
+  Search,
+  Trash2,
+  Upload,
+  UserPlus,
+} from 'lucide-react';
 import { api } from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -34,7 +42,7 @@ export default function AdminEmployeesPage() {
     try {
       const res = await api.get(`/employees?tenantId=${tenantId}`);
       setEmployees(res.data);
-    } catch (error) {
+    } catch {
       toast.error('Gagal memuat direktori karyawan');
     } finally {
       setIsLoading(false);
@@ -52,19 +60,19 @@ export default function AdminEmployeesPage() {
       await api.delete(`/employees/${id}`);
       toast.success(`Karyawan ${name} berhasil dihapus`);
       fetchEmployees();
-    } catch (error) {
+    } catch {
       toast.error('Gagal menghapus karyawan');
     }
   };
 
-  // AUTH-05: Salin link aktivasi & kredensial login karyawan untuk onboarding
+  // Salin link aktivasi & kredensial login karyawan untuk onboarding
   const handleCopyInvite = (emp: EmployeeItem) => {
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://stackplus.id/login';
-    const message = `Halo ${emp.fullName},\n\nAkun portal StackPlus HRIS Anda telah dibuat.\n\n🔗 Tautan Portal: ${loginUrl}\n📧 Email: ${emp.user?.email || '-'}\n🔑 Password Default: Stackplus123!\n\nSilakan login dan segera perbarui password Anda.`;
+    const message = `Halo ${emp.fullName},\n\nAkun portal StackPlus HRIS Anda telah dibuat.\n\nTautan Portal: ${loginUrl}\nEmail: ${emp.user?.email || '-'}\nPassword Default: Stackplus123!\n\nSilakan login dan segera perbarui password Anda.`;
 
     if (navigator.clipboard) {
       navigator.clipboard.writeText(message);
-      toast.success(`Kredensial & tautan undangan ${emp.fullName} berhasil disalin ke clipboard!`);
+      toast.success(`Kredensial dan tautan undangan ${emp.fullName} berhasil disalin ke clipboard.`);
     } else {
       toast.success(`Email: ${emp.user?.email || '-'}`);
     }
@@ -84,7 +92,7 @@ export default function AdminEmployeesPage() {
     URL.revokeObjectURL(url);
   };
 
-  // EMP-06: Proses upload berkas CSV karyawan massal via /employees/bulk
+  // Proses upload berkas CSV karyawan massal
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -107,7 +115,13 @@ export default function AdminEmployeesPage() {
         }
 
         const dataRows = lines.slice(1);
-        const payload: any[] = [];
+        const payload: {
+          fullName: string;
+          email: string;
+          password: string;
+          position: string;
+          employmentStatus: string;
+        }[] = [];
 
         for (const row of dataRows) {
           const cols = row.split(',').map((c) => c.replace(/(^"|"$)/g, '').trim());
@@ -134,11 +148,11 @@ export default function AdminEmployeesPage() {
           employees: payload,
         });
 
-        const successList = res.data.filter((r: any) => r.success);
-        toast.success(`Berhasil mengimpor ${successList.length} dari ${payload.length} karyawan!`);
+        const successList = (res.data as { success: boolean }[]).filter((r) => r.success);
+        toast.success(`Berhasil mengimpor ${successList.length} dari ${payload.length} karyawan.`);
         setIsImportModalOpen(false);
         fetchEmployees();
-      } catch (err) {
+      } catch {
         toast.error('Gagal memproses berkas CSV');
       } finally {
         setIsImporting(false);
@@ -163,138 +177,143 @@ export default function AdminEmployeesPage() {
   if (authLoading) return null;
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
-      
-      {/* Header Glass */}
-      <div className="bg-white/40 backdrop-blur-xl border border-white/50 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1A1A] tracking-tight">Direktori Karyawan</h1>
-          <p className="text-gray-600 font-medium mt-1">Kelola master data, profil posisi, dan akun akses staf perusahaan.</p>
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold text-brand-ink-dark tracking-tight">Direktori Karyawan</h1>
+          <p className="text-sm text-brand-ink-muted">Kelola master data, profil posisi, dan akun akses staf perusahaan.</p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={() => setIsImportModalOpen(true)}
-            className="px-6 py-4 bg-white/70 hover:bg-white text-gray-800 rounded-2xl font-bold border border-white/80 transition-all flex items-center gap-2 shadow-sm"
+            className="px-4 py-2 bg-brand-surface hover:bg-brand-surface-alt text-brand-ink rounded-lg font-medium text-sm border border-brand-line-strong transition-colors duration-150 ease-standard flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50"
           >
-            <svg className="w-5 h-5 text-[#0052FF]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l4-4m0 0l4 4m-4-4v12"></path></svg>
-            Import CSV (EMP-06)
+            <Upload aria-hidden="true" size={16} className="text-brand-primary" />
+            <span>Import CSV</span>
           </button>
 
           <Link
             href="/admin/employees/new"
-            className="px-8 py-4 bg-gradient-to-r from-[#0052FF] to-blue-500 hover:shadow-[0_8px_30px_rgb(0,82,255,0.4)] text-white font-bold rounded-2xl transition-all flex items-center gap-2 shadow-md"
+            className="px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-white font-medium rounded-lg text-sm transition-colors duration-150 ease-standard flex items-center gap-2 shadow-xs focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
-            Tambah Karyawan
+            <UserPlus aria-hidden="true" size={16} />
+            <span>Tambah Karyawan</span>
           </Link>
         </div>
       </div>
 
       {/* Filter & Pencarian */}
-      <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-6 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] flex flex-col md:flex-row gap-4 items-center justify-between">
-        <div className="relative w-full md:w-96">
-          <svg className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+      <div className="bg-brand-surface border border-brand-line p-4 rounded-xl shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
+        <div className="relative w-full md:w-80">
+          <Search aria-hidden="true" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-ink-muted" />
           <input
             type="text"
-            placeholder="Cari nama, posisi, atau email..."
+            placeholder="Cari nama, posisi, atau email…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-white/50 border border-white/60 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF] text-sm font-medium transition-all"
+            className="w-full pl-9 pr-3.5 py-2 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark placeholder:text-brand-ink-muted focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          {['ALL', 'ACTIVE', 'PROBATION', 'ON_LEAVE'].map((status) => (
+        <div className="flex items-center gap-1.5 w-full md:w-auto overflow-x-auto">
+          {[
+            { id: 'ALL', label: 'Semua' },
+            { id: 'ACTIVE', label: 'Aktif' },
+            { id: 'PROBATION', label: 'Percobaan' },
+            { id: 'ON_LEAVE', label: 'Sedang Cuti' },
+          ].map(({ id: status, label }) => (
             <button
               key={status}
               onClick={() => setStatusFilter(status)}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 ease-standard focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] ${
                 statusFilter === status
-                  ? 'bg-[#0052FF] text-white shadow-md shadow-blue-500/20'
-                  : 'bg-white/50 text-gray-600 hover:bg-white'
+                  ? 'bg-brand-primary text-white shadow-xs'
+                  : 'bg-brand-surface-alt hover:bg-brand-line text-brand-ink border border-brand-line'
               }`}
             >
-              {status === 'ALL' ? 'Semua' : status}
+              {label}
             </button>
           ))}
         </div>
       </div>
 
       {/* Tabel Karyawan */}
-      <div className="bg-white/30 backdrop-blur-xl border border-white/60 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] overflow-hidden">
+      <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-white/40 text-sm text-gray-500 uppercase tracking-wider">
-                <th className="p-6 font-bold">Karyawan</th>
-                <th className="p-6 font-bold">Posisi & Departemen</th>
-                <th className="p-6 font-bold">Status</th>
-                <th className="p-6 font-bold">Tanggal Masuk</th>
-                <th className="p-6 font-bold text-right">Aksi</th>
+              <tr className="border-b border-brand-line bg-brand-surface-alt text-xs font-semibold text-brand-ink-muted">
+                <th className="p-4">Karyawan</th>
+                <th className="p-4">Posisi & Departemen</th>
+                <th className="p-4">Status</th>
+                <th className="p-4">Tanggal Masuk</th>
+                <th className="p-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/40">
+            <tbody className="divide-y divide-brand-line">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="p-12 text-center text-gray-500 font-bold">
-                    Memuat direktori karyawan...
+                  <td colSpan={5} className="p-10 text-center text-brand-ink-muted font-medium">
+                    Memuat direktori karyawan…
                   </td>
                 </tr>
               ) : filteredEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-12 text-center text-gray-500 font-bold">
+                  <td colSpan={5} className="p-10 text-center text-brand-ink-muted font-medium">
                     Tidak ada data karyawan yang cocok.
                   </td>
                 </tr>
               ) : (
                 filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-white/40 transition-colors duration-200">
-                    <td className="p-6">
-                      <p className="font-extrabold text-[#1A1A1A]">{emp.fullName}</p>
-                      <p className="text-sm font-medium text-gray-500">{emp.user?.email || '-'}</p>
+                  <tr key={emp.id} className="hover:bg-brand-surface-alt/50 transition-colors duration-150 ease-standard">
+                    <td className="p-4">
+                      <p className="font-medium text-brand-ink-dark">{emp.fullName}</p>
+                      <p className="text-xs text-brand-ink-muted">{emp.user?.email || '-'}</p>
                     </td>
 
-                    <td className="p-6">
-                      <p className="font-bold text-gray-800">{emp.position}</p>
-                      <p className="text-xs font-semibold text-[#0052FF] mt-0.5">{emp.department?.name || 'General'}</p>
+                    <td className="p-4">
+                      <p className="font-medium text-brand-ink">{emp.position}</p>
+                      <p className="text-xs text-brand-primary font-medium mt-0.5">{emp.department?.name || 'Umum'}</p>
                     </td>
 
-                    <td className="p-6">
-                      <span className={`px-4 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider ${
+                    <td className="p-4">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${
                         emp.employmentStatus === 'ACTIVE'
-                          ? 'bg-green-500/20 text-green-700 border border-green-500/30'
+                          ? 'bg-success-soft text-success border border-success/30'
                           : emp.employmentStatus === 'PROBATION'
-                          ? 'bg-yellow-500/20 text-yellow-700 border border-yellow-500/30'
-                          : 'bg-gray-500/20 text-gray-700 border border-gray-500/30'
+                          ? 'bg-warning-soft text-warning border border-warning/30'
+                          : 'bg-brand-surface-alt text-brand-ink-muted border border-brand-line'
                       }`}>
-                        {emp.employmentStatus}
+                        {emp.employmentStatus === 'ACTIVE' ? 'Aktif' : emp.employmentStatus === 'PROBATION' ? 'Percobaan' : emp.employmentStatus}
                       </span>
                     </td>
 
-                    <td className="p-6 font-medium text-gray-700 text-sm">
-                      {new Date(emp.joinDate).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' })}
+                    <td className="p-4 font-normal text-brand-ink text-sm">
+                      {new Intl.DateTimeFormat('id-ID', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(emp.joinDate))}
                     </td>
 
-                    <td className="p-6 text-right">
+                    <td className="p-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {/* Tombol Salin Kredensial / Link Undangan (AUTH-05) */}
+                        {/* Tombol Salin Kredensial */}
                         <button
                           onClick={() => handleCopyInvite(emp)}
-                          className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#0052FF] rounded-xl font-bold text-xs border border-blue-200 transition-all flex items-center gap-1.5"
-                          title="Salin Link Undangan & Kredensial"
+                          className="px-2.5 py-1.5 bg-brand-primary-soft hover:bg-brand-primary/20 text-brand-primary rounded-md font-medium text-xs border border-brand-primary/20 transition-colors duration-150 ease-standard flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
+                          title="Salin tautan undangan dan kredensial"
                         >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                          Undang / Kredensial
+                          <Copy aria-hidden="true" size={14} />
+                          <span>Undang</span>
                         </button>
 
                         {/* Tombol Hapus */}
                         <button
                           onClick={() => handleDelete(emp.id, emp.fullName)}
-                          className="p-2 text-red-600 hover:bg-red-500/10 rounded-xl font-bold transition-all text-sm inline-flex items-center"
-                          title="Hapus Karyawan"
+                          className="p-1.5 text-danger hover:bg-danger-soft rounded-md transition-colors duration-150 ease-standard focus-visible:outline-2 focus-visible:outline-danger focus-visible:outline-offset-2 active:scale-[0.98]"
+                          title="Hapus karyawan"
+                          aria-label={`Hapus ${emp.fullName}`}
                         >
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                          <Trash2 aria-hidden="true" size={16} />
                         </button>
                       </div>
                     </td>
@@ -306,34 +325,35 @@ export default function AdminEmployeesPage() {
         </div>
       </div>
 
-      {/* MODAL IMPORT KARYAWAN MASSAL (EMP-06) */}
+      {/* MODAL IMPORT KARYAWAN MASSAL */}
       {isImportModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[2rem] max-w-lg w-full p-8 shadow-2xl space-y-6">
-            <div className="border-b border-gray-200 pb-4">
-              <h2 className="text-2xl font-black text-[#1A1A1A]">Import Karyawan Massal (CSV)</h2>
-              <p className="text-sm text-gray-600 mt-1">Unggah berkas CSV untuk mendaftarkan banyak karyawan sekaligus.</p>
+        <div className="fixed inset-0 bg-overlay z-50 flex items-center justify-center p-4">
+          <div className="bg-brand-surface rounded-xl max-w-lg w-full p-6 border border-brand-line shadow-lg space-y-5">
+            <div className="border-b border-brand-line pb-3.5 space-y-1">
+              <h2 className="text-xl font-bold text-brand-ink-dark">Import Karyawan Massal (CSV)</h2>
+              <p className="text-xs text-brand-ink-muted">Unggah berkas CSV untuk mendaftarkan banyak karyawan sekaligus.</p>
             </div>
 
             <div className="space-y-4">
-              <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl flex justify-between items-center">
-                <div>
-                  <p className="text-sm font-bold text-blue-900">Belum punya template?</p>
-                  <p className="text-xs text-blue-700">Gunakan format kolom yang sudah ditentukan.</p>
+              <div className="p-3.5 bg-brand-primary-soft border border-brand-primary/20 rounded-lg flex justify-between items-center gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-brand-primary-dark">Belum punya template?</p>
+                  <p className="text-xs text-brand-ink-muted">Gunakan format kolom yang sudah ditentukan.</p>
                 </div>
                 <button
                   onClick={handleDownloadTemplate}
-                  className="px-4 py-2 bg-white text-[#0052FF] font-bold text-xs rounded-xl shadow-sm border border-blue-200 hover:bg-blue-50 transition-all"
+                  className="px-3 py-1.5 bg-brand-surface text-brand-primary font-medium text-xs rounded-md shadow-xs border border-brand-line-strong hover:bg-brand-surface-alt transition-colors duration-150 ease-standard flex items-center gap-1.5 shrink-0 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
                 >
-                  Unduh Template
+                  <Download aria-hidden="true" size={14} />
+                  <span>Unduh Template</span>
                 </button>
               </div>
 
-              <div className="border-2 border-dashed border-gray-300 rounded-2xl p-8 text-center space-y-3">
-                <svg className="w-12 h-12 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
-                <div>
-                  <p className="text-sm font-bold text-gray-700">Pilih berkas CSV dari komputer</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Format: .csv (Maksimal 100 baris)</p>
+              <div className="border border-dashed border-brand-line-strong rounded-lg p-6 text-center space-y-3 bg-brand-surface-alt/50">
+                <Upload aria-hidden="true" size={32} className="text-brand-ink-muted mx-auto" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-brand-ink-dark">Pilih berkas CSV dari komputer</p>
+                  <p className="text-xs text-brand-ink-muted">Format: .csv (Maksimal 100 baris)</p>
                 </div>
                 <input
                   type="file"
@@ -341,24 +361,24 @@ export default function AdminEmployeesPage() {
                   ref={fileInputRef}
                   onChange={handleFileChange}
                   disabled={isImporting}
-                  className="block w-full text-xs text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#0052FF] file:text-white hover:file:bg-blue-600 cursor-pointer"
+                  className="block w-full text-xs text-brand-ink file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-brand-primary file:text-white hover:file:bg-brand-primary-dark cursor-pointer transition-colors duration-150 ease-standard"
                 />
               </div>
 
               {isImporting && (
-                <div className="flex items-center justify-center gap-3 py-2 text-[#0052FF] font-bold text-sm">
-                  <div className="w-5 h-5 border-2 border-[#0052FF] border-t-transparent rounded-full animate-spin"></div>
-                  Memproses import ke sistem...
+                <div className="flex items-center justify-center gap-2 py-2 text-brand-primary font-medium text-sm">
+                  <div className="w-4 h-4 border-2 border-brand-primary border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true" />
+                  <span>Memproses import ke sistem…</span>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-brand-line">
               <button
                 type="button"
                 onClick={() => setIsImportModalOpen(false)}
                 disabled={isImporting}
-                className="px-6 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold text-sm hover:bg-gray-50 transition-all"
+                className="px-4 py-2 rounded-lg border border-brand-line-strong text-brand-ink font-medium text-sm hover:bg-brand-surface-alt transition-colors duration-150 ease-standard focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50"
               >
                 Tutup
               </button>
@@ -366,7 +386,6 @@ export default function AdminEmployeesPage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }

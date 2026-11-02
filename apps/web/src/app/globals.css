@@ -1,3 +1,7 @@
+/* Hallmark · v2.0.0 · theme: modern-minimal · genre: modern-minimal · built: redesign: full · shape: app screen · posture: restrained · surface: absolute · copy: verbatim */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, strictly aligned with StackPlus UI System V3 */
+/* Hallmark · answered F3 · display headings balance text wrapping */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -50,6 +54,15 @@
   --color-brand-ink: var(--brand-ink);
   --color-brand-ink-dark: var(--brand-ink-dark);
   --color-brand-ink-muted: var(--brand-ink-muted);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-dark: var(--danger-dark);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -146,6 +159,16 @@
     @apply border-border outline-ring/50;
   }
 
+  ::selection {
+    background-color: var(--brand-primary-soft);
+    color: var(--brand-primary-dark);
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   html {
     @apply font-sans;
     scroll-padding-top: 80px;
@@ -158,6 +181,17 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
   }
 
   button,
@@ -519,7 +553,7 @@
   border-color: var(--brand-primary);
   background-color: var(--brand-primary);
   background-image: none;
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .hris-workspace a[class*="bg-"] {
@@ -533,25 +567,25 @@
 .hris-workspace a[class*="bg-[#0052FF]"] {
   border-color: var(--brand-primary);
   background-color: var(--brand-primary);
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .hris-workspace button[class*="bg-green-600"] {
   border-color: var(--success);
   background-color: var(--success);
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .hris-workspace button[class*="bg-red-600"] {
   border-color: var(--danger);
   background-color: var(--danger);
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .hris-workspace button[class*="bg-[#1A1A1A]"] {
   border-color: var(--brand-ink-dark);
   background-color: var(--brand-ink-dark);
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .hris-workspace button:disabled {
@@ -652,7 +686,7 @@
   border-color: var(--brand-primary);
   border-radius: 12px;
   background-color: var(--brand-primary);
-  color: #ffffff;
+  color: var(--primary-foreground);
   box-shadow: none;
   font-size: 14px;
   font-weight: 600;
@@ -697,7 +731,7 @@
   top: calc(100% + 8px);
   right: 0;
   display: grid;
-  width: min(280px, calc(100vw - 32px));
+  width: min(280px, calc(100% - 32px));
   padding: 8px;
   border: 1px solid var(--brand-line);
   border-radius: 12px;
@@ -956,15 +990,13 @@
   .hris-sidebar {
     z-index: var(--z-modal);
     width: min(280px, 85vw);
-    visibility: hidden;
+    pointer-events: none;
     transform: translateX(-100%);
-    transition:
-      transform var(--duration-slow) var(--ease-standard),
-      visibility var(--duration-slow);
+    transition: transform var(--duration-slow) var(--ease-standard);
   }
 
   .hris-sidebar.is-open {
-    visibility: visible;
+    pointer-events: auto;
     transform: translateX(0);
   }
 

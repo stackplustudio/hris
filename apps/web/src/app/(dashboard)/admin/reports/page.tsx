@@ -53,8 +53,8 @@ export default function AdminReportsPage() {
       const dateStr = new Date().toISOString().split('T')[0];
       downloadCSV(csvContent, `Laporan_Presensi_${dateStr}.csv`);
 
-      toast.success('Laporan kehadiran (CSV) berhasil diunduh!');
-    } catch (error) {
+      toast.success('Laporan kehadiran (CSV) berhasil diunduh');
+    } catch {
       toast.error('Gagal mengekspor data kehadiran');
     } finally {
       setIsExportingAttendance(false);
@@ -92,8 +92,8 @@ export default function AdminReportsPage() {
       const dateStr = new Date().toISOString().split('T')[0];
       downloadCSV(csvContent, `Laporan_Penggajian_${dateStr}.csv`);
 
-      toast.success('Laporan penggajian (CSV) berhasil diunduh!');
-    } catch (error) {
+      toast.success('Laporan penggajian (CSV) berhasil diunduh');
+    } catch {
       toast.error('Gagal mengekspor data penggajian');
     } finally {
       setIsExportingPayroll(false);
@@ -103,56 +103,69 @@ export default function AdminReportsPage() {
   if (loading) return null;
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
-      
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="bg-white/40 backdrop-blur-xl border border-white/50 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)]">
-        <h1 className="text-3xl font-extrabold text-[#1A1A1A] tracking-tight">Laporan & Ekspor Data</h1>
-        <p className="text-gray-600 font-medium mt-1">Unduh rekapitulasi data kehadiran dan penggajian karyawan dalam format CSV untuk kebutuhan audit & keuangan.</p>
+      <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6 md:p-8">
+        <h1 className="text-xl md:text-2xl font-semibold text-brand-ink-dark tracking-tight">Laporan & Ekspor Data</h1>
+        <p className="text-brand-ink-light text-sm mt-1">
+          Unduh rekapitulasi data kehadiran dan penggajian karyawan dalam format CSV untuk kebutuhan audit dan akuntansi.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Modul Export Kehadiran */}
-        <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] flex flex-col justify-between">
+        <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6 flex flex-col justify-between">
           <div>
-            <div className="w-12 h-12 bg-blue-500/20 text-[#0052FF] rounded-2xl flex items-center justify-center mb-6">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <div className="w-10 h-10 bg-brand-primary-light text-brand-primary rounded-lg flex items-center justify-center mb-4">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
             </div>
-            <h2 className="text-xl font-extrabold text-[#1A1A1A] mb-2">Rekap Kehadiran (Presensi)</h2>
-            <p className="text-gray-600 font-medium text-sm mb-8">Ekspor data nama karyawan, jam masuk, jam pulang, dan status keterlambatan seluruh karyawan langsung dari database.</p>
+            <h2 className="text-base md:text-lg font-semibold text-brand-ink-dark mb-1">Rekap Kehadiran (Presensi)</h2>
+            <p className="text-brand-ink-light text-sm mb-6 leading-relaxed">
+              Ekspor catatan nama karyawan, tanggal, jam masuk, jam pulang, dan status keterlambatan langsung dari basis data.
+            </p>
           </div>
-          
-          <button 
+
+          <button
+            type="button"
             onClick={handleExportAttendance}
             disabled={isExportingAttendance}
-            className="w-full bg-[#1A1A1A] text-white py-4 rounded-2xl font-bold hover:bg-black hover:shadow-lg transition-all duration-300 disabled:opacity-70 flex items-center justify-center gap-2"
+            className="w-full h-11 bg-brand-primary text-white rounded-lg font-medium text-sm hover:bg-brand-primary-hover active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-50 inline-flex items-center justify-center gap-2"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-            {isExportingAttendance ? 'Mengunduh Data...' : 'Unduh CSV Kehadiran'}
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span className="whitespace-nowrap">{isExportingAttendance ? 'Mengunduh Data...' : 'Unduh CSV Kehadiran'}</span>
           </button>
         </div>
 
         {/* Modul Export Payroll */}
-        <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] flex flex-col justify-between">
+        <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6 flex flex-col justify-between">
           <div>
-            <div className="w-12 h-12 bg-green-500/20 text-green-600 rounded-2xl flex items-center justify-center mb-6">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
             </div>
-            <h2 className="text-xl font-extrabold text-[#1A1A1A] mb-2">Rekap Penggajian (Payroll)</h2>
-            <p className="text-gray-600 font-medium text-sm mb-8">Ekspor rincian gaji pokok, tunjangan, potongan, dan net salary untuk kebutuhan transfer bank & akuntansi.</p>
+            <h2 className="text-base md:text-lg font-semibold text-brand-ink-dark mb-1">Rekap Penggajian (Payroll)</h2>
+            <p className="text-brand-ink-light text-sm mb-6 leading-relaxed">
+              Ekspor rincian gaji pokok, tunjangan, potongan PPh21/BPJS, dan gaji bersih untuk kebutuhan transfer bank.
+            </p>
           </div>
-          
-          <button 
+
+          <button
+            type="button"
             onClick={handleExportPayroll}
             disabled={isExportingPayroll}
-            className="w-full bg-[#1A1A1A] text-white py-4 rounded-2xl font-bold hover:bg-black hover:shadow-lg transition-all duration-300 disabled:opacity-70 flex items-center justify-center gap-2"
+            className="w-full h-11 bg-brand-ink-dark text-brand-surface rounded-lg font-medium text-sm hover:opacity-90 active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-50 inline-flex items-center justify-center gap-2"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-            {isExportingPayroll ? 'Mengunduh Data...' : 'Unduh CSV Payroll'}
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span className="whitespace-nowrap">{isExportingPayroll ? 'Mengunduh Data...' : 'Unduh CSV Payroll'}</span>
           </button>
         </div>
-
       </div>
     </div>
   );

@@ -36,5 +36,6 @@ next-env.d.ts
 
 # Documentation
 /docs
+/.hallmark
 
 Set-Content -Path ".gitignore" -Value $ignoreContent -Force

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import Cookies from "js-cookie";
+import axios from "axios";
 import { api } from "@/lib/axios";
 import { toast } from "react-hot-toast";
 import { Eye, EyeOff } from "lucide-react";
@@ -43,7 +44,7 @@ export default function LoginPage() {
 
         const decodedToken = JSON.parse(jsonPayload);
 
-        toast.success("Berhasil masuk. Mengalihkan...");
+        toast.success("Berhasil masuk. Mengalihkan…");
 
         if (
           decodedToken.role === "SUPER_ADMIN" ||
@@ -54,73 +55,76 @@ export default function LoginPage() {
           router.push("/employee");
         }
       }
-    } catch (error: any) {
-      toast.error(
-        error.response?.data?.message || "Email atau password salah.",
-      );
+    } catch (error: unknown) {
+      let message = "Email atau password salah.";
+      if (axios.isAxiosError(error) && error.response?.data?.message) {
+        message = error.response.data.message;
+      }
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <main className="hris-auth min-h-screen w-full flex bg-[#0052FF] font-sans overflow-hidden">
-      {/* SISI KIRI: Branding / Hero Text */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-16 text-white relative">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0052FF] via-blue-600 to-[#1A1A1A] opacity-90 z-0"></div>
-
-        {/* Logo StackPlus */}
+    <main className="hris-auth min-h-screen w-full flex bg-brand-background font-sans overflow-hidden">
+      {/* SISI KIRI: Branding */}
+      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-14 bg-brand-primary text-white relative">
         <div className="relative z-10">
-          <Link href="/">
+          <Link
+            href="/"
+            aria-label="StackPlus HRIS Beranda"
+            className="inline-block rounded-md focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+          >
             <Image
               src="/logo.png"
               alt="StackPlus Studio"
-              width={180}
-              height={90}
+              width={160}
+              height={80}
               className="object-contain filter brightness-0 invert cursor-pointer"
               priority
             />
           </Link>
         </div>
 
-        {/* Teks Sambutan */}
-        <div className="relative z-10 space-y-6 max-w-lg">
-          <h1 className="text-5xl font-extrabold tracking-tight leading-tight">
+        {/* Sambutan */}
+        <div className="relative z-10 space-y-5 max-w-lg">
+          <h1 className="text-4xl font-bold tracking-tight leading-tight">
             Kelola tim dengan lebih mudah.
           </h1>
-          <p className="text-blue-100 font-medium text-lg leading-relaxed">
+          <p className="text-white/85 text-base leading-relaxed">
             Satu ruang kerja untuk mengelola karyawan, kehadiran, penggajian,
-            dan kebutuhan HR perusahaan.
+            dan kebutuhan HR perusahaan Anda.
           </p>
-          <div className="pt-4">
-            <span className="inline-block bg-white/10 backdrop-blur-md border border-white/20 px-4 py-2 rounded-xl text-sm font-bold tracking-wider">
+          <div className="pt-2">
+            <span className="inline-block bg-white/15 border border-white/25 px-3.5 py-1.5 rounded-full text-xs font-medium">
               StackPlus HRIS
             </span>
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-blue-200 font-medium">
-          © 2026 StackPlus Studio. All rights reserved.
+        <div className="relative z-10 text-xs text-white/70">
+          © 2026 StackPlus Studio. Hak cipta dilindungi undang-undang.
         </div>
       </div>
 
-      {/* SISI KANAN: Card Form Login */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-[#F5F1E8] relative">
-        <div className="w-full max-w-md bg-white p-10 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-gray-100 space-y-8">
-          <div className="space-y-2">
-            <h2 className="text-3xl font-extrabold text-[#1A1A1A] tracking-tight">
+      {/* SISI KANAN: Form Login */}
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-brand-background relative">
+        <div className="w-full max-w-md bg-brand-surface p-8 sm:p-10 rounded-2xl border border-brand-line shadow-xs space-y-7">
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-bold text-brand-ink-dark tracking-tight">
               Selamat datang kembali
             </h2>
-            <p className="text-gray-500 font-medium text-sm">
+            <p className="text-brand-ink-muted text-sm">
               Silakan masukkan kredensial akun Anda.
             </p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div className="space-y-1">
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="space-y-1.5">
               <label
                 htmlFor="login-email"
-                className="text-xs font-bold text-gray-700 uppercase tracking-wider"
+                className="text-xs font-medium text-brand-ink"
               >
                 Alamat email
               </label>
@@ -132,21 +136,21 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full bg-gray-50 border border-gray-200 text-[#1A1A1A] px-5 py-4 rounded-2xl font-medium focus:ring-2 focus:ring-[#0052FF] focus:bg-white outline-none transition-all"
+                className="w-full bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex justify-between items-center">
                 <label
                   htmlFor="login-password"
-                  className="text-xs font-bold text-gray-700 uppercase tracking-wider"
+                  className="text-xs font-medium text-brand-ink"
                 >
                   Password
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-bold text-[#0052FF] hover:underline"
+                  className="text-xs font-medium text-brand-primary hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2"
                 >
                   Lupa password?
                 </Link>
@@ -160,14 +164,14 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="w-full bg-gray-50 border border-gray-200 text-[#1A1A1A] px-5 py-4 rounded-2xl font-medium focus:ring-2 focus:ring-[#0052FF] focus:bg-white outline-none transition-all"
+                  className="w-full bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
                 />
                 <button
                   aria-label={
                     showPassword ? "Sembunyikan password" : "Tampilkan password"
                   }
                   aria-pressed={showPassword}
-                  className="password-toggle"
+                  className="password-toggle focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
                   onClick={() => setShowPassword((isVisible) => !isVisible)}
                   type="button"
                 >
@@ -184,31 +188,31 @@ export default function LoginPage() {
               type="submit"
               aria-busy={isLoading}
               disabled={isLoading}
-              className="w-full bg-[#0052FF] hover:bg-blue-700 text-white py-4 rounded-2xl font-bold text-base shadow-[0_8px_30px_rgb(0,82,255,0.3)] transition-all transform hover:-translate-y-0.5 disabled:opacity-70"
+              className="w-full bg-brand-primary hover:bg-brand-primary-dark text-white py-2.5 rounded-lg font-medium text-sm transition-colors duration-150 ease-standard shadow-xs focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50"
             >
-              {isLoading ? "Memproses..." : "Masuk"}
+              {isLoading ? "Memproses…" : "Masuk"}
             </button>
           </form>
 
-          <div className="relative flex py-2 items-center">
-            <div className="flex-grow border-t border-gray-200"></div>
-            <span className="flex-shrink mx-4 text-gray-400 text-xs font-bold uppercase tracking-wider">
+          <div className="relative flex py-1 items-center">
+            <div className="flex-grow border-t border-brand-line"></div>
+            <span className="flex-shrink mx-3 text-brand-ink-muted text-xs font-normal">
               Atau
             </span>
-            <div className="flex-grow border-t border-gray-200"></div>
+            <div className="flex-grow border-t border-brand-line"></div>
           </div>
 
-          <div className="space-y-3 text-center">
-            <p className="text-sm font-medium text-gray-600">
+          <div className="space-y-2.5 text-center">
+            <p className="text-sm text-brand-ink">
               Perusahaan baru?{" "}
               <Link
                 href="/register"
-                className="text-[#0052FF] font-bold hover:underline"
+                className="text-brand-primary font-medium hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2"
               >
                 Daftar Akun Perusahaan
               </Link>
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-brand-ink-muted">
               Karyawan belum punya akun? Hubungi Admin HRD perusahaan Anda.
             </p>
           </div>

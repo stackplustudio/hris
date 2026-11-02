@@ -1,23 +1,37 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { Calculator, FileText, Printer } from 'lucide-react';
 import { api } from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 
+interface PayrollItem {
+  id: string;
+  period: string;
+  basicSalary: number;
+  allowance: number;
+  deduction: number;
+  netSalary: number;
+  status: string;
+  employee?: {
+    fullName: string;
+    position: string;
+  };
+}
+
 export default function AdminPayrollPage() {
   const { session, loading } = useAuth();
-  const [payrolls, setPayrolls] = useState<any[]>([]);
+  const [payrolls, setPayrolls] = useState<PayrollItem[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [selectedSlip, setSelectedSlip] = useState<any | null>(null);
+  const [selectedSlip, setSelectedSlip] = useState<PayrollItem | null>(null);
 
   const fetchPayrolls = async () => {
     if (!session?.tenant?.id) return;
     try {
       const res = await api.get(`/payroll?tenantId=${session.tenant.id}`);
       setPayrolls(res.data);
-    } catch (error) {
+    } catch {
       toast.error('Gagal memuat data payroll');
     }
   };
@@ -30,14 +44,14 @@ export default function AdminPayrollPage() {
     if (!session?.tenant?.id) return;
     setIsProcessing(true);
     
-    const period = new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const period = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date());
 
     try {
       const res = await api.post('/payroll/generate', { tenantId: session.tenant.id, period });
-      toast.success(res.data.message);
+      toast.success(res.data.message || 'Kalkulasi payroll berhasil diproses.');
       fetchPayrolls();
-    } catch (error) {
-      toast.error('Gagal men-generate payroll');
+    } catch {
+      toast.error('Gagal memproses kalkulasi payroll');
     } finally {
       setIsProcessing(false);
     }
@@ -54,72 +68,71 @@ export default function AdminPayrollPage() {
   if (loading) return null;
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
-      
-      {/* Header Glass */}
-      <div className="bg-white/40 backdrop-blur-xl border border-white/50 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] flex flex-col md:flex-row justify-between items-center gap-6">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1A1A] tracking-tight">Manajemen Penggajian (Payroll)</h1>
-          <p className="text-gray-600 font-medium mt-1">
-            Kelola kalkulasi gaji periode {new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold text-brand-ink-dark tracking-tight">Manajemen Penggajian (Payroll)</h1>
+          <p className="text-sm text-brand-ink-muted">
+            Kelola kalkulasi gaji periode {new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date())}
           </p>
         </div>
         <button 
           onClick={handleGeneratePayroll}
           disabled={isProcessing}
-          className="bg-gradient-to-r from-[#0052FF] to-blue-500 text-white px-8 py-4 rounded-2xl font-bold text-sm hover:shadow-[0_8px_30px_rgb(0,82,255,0.4)] transition-all duration-300 disabled:opacity-70 flex items-center gap-2"
+          className="bg-brand-primary hover:bg-brand-primary-dark text-white px-5 py-2.5 rounded-lg font-medium text-sm transition-colors duration-150 ease-standard shadow-xs disabled:opacity-50 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-          {isProcessing ? 'Menghitung...' : 'Generate Payroll Bulan Ini'}
+          <Calculator aria-hidden="true" size={16} />
+          <span>{isProcessing ? 'Menghitung…' : 'Hitung Payroll Bulan Ini'}</span>
         </button>
       </div>
 
       {/* Tabel Data Payroll */}
-      <div className="bg-white/30 backdrop-blur-xl border border-white/60 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] overflow-hidden">
+      <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-white/40 text-sm text-gray-500 uppercase tracking-wider">
-                <th className="p-6 font-bold">Karyawan</th>
-                <th className="p-6 font-bold">Periode</th>
-                <th className="p-6 font-bold">Gaji Pokok</th>
-                <th className="p-6 font-bold">Tunjangan</th>
-                <th className="p-6 font-bold">Gaji Bersih (Net)</th>
-                <th className="p-6 font-bold">Status</th>
-                <th className="p-6 font-bold text-center">Aksi (PAY-03)</th>
+              <tr className="border-b border-brand-line bg-brand-surface-alt text-xs font-semibold text-brand-ink-muted">
+                <th className="p-4">Karyawan</th>
+                <th className="p-4">Periode</th>
+                <th className="p-4">Gaji Pokok</th>
+                <th className="p-4">Tunjangan</th>
+                <th className="p-4">Gaji Bersih (Net)</th>
+                <th className="p-4">Status</th>
+                <th className="p-4 text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/40">
+            <tbody className="divide-y divide-brand-line">
               {payrolls.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-12 text-center text-gray-500 font-bold">
+                  <td colSpan={7} className="p-10 text-center text-brand-ink-muted font-medium">
                     Belum ada data gaji yang di-generate. Silakan klik tombol di atas.
                   </td>
                 </tr>
               ) : payrolls.map((pay) => (
-                <tr key={pay.id} className="hover:bg-white/40 transition-colors duration-200">
-                  <td className="p-6">
-                    <p className="font-extrabold text-[#1A1A1A]">{pay.employee?.fullName}</p>
-                    <p className="text-sm font-medium text-gray-500">{pay.employee?.position}</p>
+                <tr key={pay.id} className="hover:bg-brand-surface-alt/50 transition-colors duration-150 ease-standard">
+                  <td className="p-4">
+                    <p className="font-medium text-brand-ink-dark">{pay.employee?.fullName}</p>
+                    <p className="text-xs text-brand-ink-muted">{pay.employee?.position}</p>
                   </td>
-                  <td className="p-6 font-bold text-gray-700">{pay.period}</td>
-                  <td className="p-6 font-medium text-gray-700">{formatRupiah(pay.basicSalary)}</td>
-                  <td className="p-6 font-medium text-green-600">+{formatRupiah(pay.allowance)}</td>
-                  <td className="p-6 font-extrabold text-[#0052FF]">{formatRupiah(pay.netSalary)}</td>
-                  <td className="p-6">
-                    <span className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider ${
-                      pay.status === 'PAID' ? 'bg-green-500/20 text-green-700 border border-green-500/30' : 'bg-yellow-500/20 text-yellow-700 border border-yellow-500/30'
+                  <td className="p-4 font-medium text-brand-ink">{pay.period}</td>
+                  <td className="p-4 font-normal text-brand-ink tabular-nums">{formatRupiah(pay.basicSalary)}</td>
+                  <td className="p-4 font-normal text-success tabular-nums">+{formatRupiah(pay.allowance)}</td>
+                  <td className="p-4 font-semibold text-brand-primary tabular-nums">{formatRupiah(pay.netSalary)}</td>
+                  <td className="p-4">
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+                      pay.status === 'PAID' ? 'bg-success-soft text-success border border-success/30' : 'bg-warning-soft text-warning border border-warning/30'
                     }`}>
-                      {pay.status === 'PAID' ? 'LUNAS' : 'DRAFT'}
+                      {pay.status === 'PAID' ? 'Lunas' : 'Draf'}
                     </span>
                   </td>
-                  <td className="p-6 text-center">
+                  <td className="p-4 text-center">
                     <button
                       onClick={() => setSelectedSlip(pay)}
-                      className="px-4 py-2.5 bg-white/70 hover:bg-white text-[#0052FF] font-bold rounded-xl border border-white/80 transition-all text-xs flex items-center gap-2 mx-auto shadow-sm"
+                      className="px-3 py-1.5 bg-brand-surface hover:bg-brand-surface-alt text-brand-primary font-medium rounded-md border border-brand-line-strong transition-colors duration-150 ease-standard text-xs inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                      Slip Gaji (PDF)
+                      <FileText aria-hidden="true" size={14} />
+                      <span>Slip Gaji (PDF)</span>
                     </button>
                   </td>
                 </tr>
@@ -129,104 +142,100 @@ export default function AdminPayrollPage() {
         </div>
       </div>
 
-      {/* Modal Pratinjau & Cetak Slip Gaji (PAY-03) */}
+      {/* Modal Pratinjau & Cetak Slip Gaji */}
       {selectedSlip && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm print:p-0 print:bg-white">
-          <div className="bg-white rounded-[2rem] p-8 max-w-2xl w-full border border-gray-100 shadow-2xl space-y-6 print:shadow-none print:border-none print:w-full print:max-w-none">
-            
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay print:p-0 print:bg-white">
+          <div className="bg-brand-surface rounded-xl p-6 max-w-2xl w-full border border-brand-line shadow-lg space-y-5 print:shadow-none print:border-none print:w-full print:max-w-none">
             {/* Kop Slip */}
-            <div className="border-b border-gray-200 pb-6 flex justify-between items-start">
+            <div className="border-b border-brand-line pb-4 flex justify-between items-start">
               <div>
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-[#0052FF] text-white rounded-lg flex items-center justify-center font-black text-sm">
+                  <div className="w-7 h-7 bg-brand-primary text-white rounded-md flex items-center justify-center font-bold text-xs">
                     S+
                   </div>
-                  <span className="font-extrabold text-xl text-[#1A1A1A]">
+                  <span className="font-bold text-lg text-brand-ink-dark">
                     {session?.tenant?.name || 'StackPlus HRIS'}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 mt-1 font-medium">SLIP GAJI RESMI KARYAWAN (CONFIDENTIAL)</p>
+                <p className="text-xs text-brand-ink-muted mt-1 font-normal">Slip Gaji Resmi Karyawan (Rahasia)</p>
               </div>
 
-              <div className="text-right">
-                <span className="px-3 py-1 bg-green-50 text-green-700 font-extrabold text-xs rounded-full border border-green-200">
-                  {selectedSlip.status === 'PAID' ? 'PAID / LUNAS' : 'DRAFT'}
+              <div className="text-right space-y-1">
+                <span className="px-2.5 py-0.5 bg-success-soft text-success font-medium text-xs rounded-full border border-success/30">
+                  {selectedSlip.status === 'PAID' ? 'Lunas' : 'Draf'}
                 </span>
-                <p className="text-xs text-gray-500 mt-1 font-bold">Periode: {selectedSlip.period}</p>
+                <p className="text-xs text-brand-ink-muted">Periode: {selectedSlip.period}</p>
               </div>
             </div>
 
             {/* Informasi Penerima */}
-            <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-2xl text-sm">
-              <div>
-                <p className="text-xs text-gray-400 font-bold uppercase">Nama Karyawan</p>
-                <p className="font-extrabold text-[#1A1A1A] text-base">{selectedSlip.employee?.fullName}</p>
+            <div className="grid grid-cols-2 gap-4 bg-brand-surface-alt p-4 rounded-lg text-sm border border-brand-line">
+              <div className="space-y-0.5">
+                <p className="text-xs text-brand-ink-muted">Nama karyawan</p>
+                <p className="font-semibold text-brand-ink-dark text-sm">{selectedSlip.employee?.fullName}</p>
               </div>
-              <div>
-                <p className="text-xs text-gray-400 font-bold uppercase">Posisi / Jabatan</p>
-                <p className="font-bold text-gray-800">{selectedSlip.employee?.position}</p>
+              <div className="space-y-0.5">
+                <p className="text-xs text-brand-ink-muted">Posisi atau jabatan</p>
+                <p className="font-medium text-brand-ink text-sm">{selectedSlip.employee?.position}</p>
               </div>
             </div>
 
             {/* Rincian Komponen Gaji */}
-            <div className="space-y-3">
-              <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Rincian Komponen Gaji</p>
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold text-brand-ink-muted">Rincian Komponen Gaji</p>
               
-              <div className="space-y-2 text-sm border-t border-b border-gray-100 py-3">
+              <div className="space-y-2 text-sm border-t border-b border-brand-line py-3">
                 <div className="flex justify-between">
-                  <span className="text-gray-600 font-medium">Gaji Pokok (Basic Salary)</span>
-                  <span className="font-bold text-gray-900">{formatRupiah(selectedSlip.basicSalary)}</span>
+                  <span className="text-brand-ink-muted">Gaji Pokok (Basic Salary)</span>
+                  <span className="font-medium text-brand-ink tabular-nums">{formatRupiah(selectedSlip.basicSalary)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600 font-medium">Tunjangan Operasional (Allowance)</span>
-                  <span className="font-bold text-green-600">+{formatRupiah(selectedSlip.allowance)}</span>
+                  <span className="text-brand-ink-muted">Tunjangan Operasional (Allowance)</span>
+                  <span className="font-medium text-success tabular-nums">+{formatRupiah(selectedSlip.allowance)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600 font-medium">Potongan (Deduction)</span>
-                  <span className="font-bold text-red-600">-{formatRupiah(selectedSlip.deduction)}</span>
+                  <span className="text-brand-ink-muted">Potongan (Deduction)</span>
+                  <span className="font-medium text-danger-dark tabular-nums">-{formatRupiah(selectedSlip.deduction)}</span>
                 </div>
               </div>
 
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-base font-extrabold text-[#1A1A1A]">Total Gaji Bersih (Take Home Pay)</span>
-                <span className="text-2xl font-black text-[#0052FF]">{formatRupiah(selectedSlip.netSalary)}</span>
+              <div className="flex justify-between items-center pt-1">
+                <span className="text-sm font-semibold text-brand-ink-dark">Total Gaji Bersih (Take Home Pay)</span>
+                <span className="text-xl font-bold text-brand-primary tabular-nums">{formatRupiah(selectedSlip.netSalary)}</span>
               </div>
             </div>
 
             {/* Tanda Tangan Digital */}
-            <div className="pt-6 border-t border-gray-100 flex justify-between items-end text-xs text-gray-400 font-medium">
-              <div>
-                <p>Dokumen ini dibuat otomatis oleh StackPlus HRIS Engine.</p>
-                <p>Dicetak pada: {new Date().toLocaleString('id-ID')}</p>
+            <div className="pt-4 border-t border-brand-line flex justify-between items-end text-xs text-brand-ink-muted">
+              <div className="space-y-0.5">
+                <p>Dokumen ini diterbitkan otomatis oleh StackPlus HRIS Engine.</p>
+                <p>Dicetak pada: {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date())}</p>
               </div>
-              <div className="text-right">
-                <p className="font-bold text-gray-600">Disetujui Oleh,</p>
-                <div className="h-10"></div>
-                <p className="font-extrabold text-gray-800">Finance & People Operations</p>
+              <div className="text-right space-y-6">
+                <p className="font-medium text-brand-ink">Disetujui Oleh,</p>
+                <p className="font-semibold text-brand-ink-dark">Finance & People Operations</p>
               </div>
             </div>
 
-            {/* Tombol Aksi (Sembunyi saat cetak) */}
-            <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 print:hidden">
+            {/* Tombol Aksi */}
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-brand-line print:hidden">
               <button
                 onClick={() => setSelectedSlip(null)}
-                className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-2xl text-sm transition-all"
+                className="px-4 py-2 bg-brand-surface hover:bg-brand-surface-alt border border-brand-line-strong text-brand-ink font-medium rounded-lg text-xs transition-colors duration-150 ease-standard focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
               >
                 Tutup
               </button>
               <button
                 onClick={handlePrintSlip}
-                className="px-8 py-3 bg-[#0052FF] hover:bg-blue-600 text-white font-bold rounded-2xl text-sm transition-all shadow-lg shadow-blue-500/20 flex items-center gap-2"
+                className="px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-white font-medium rounded-lg text-xs transition-colors duration-150 ease-standard shadow-xs flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
               >
-                <Printer aria-hidden="true" size={16} />
-                Cetak / Simpan PDF
+                <Printer aria-hidden="true" size={14} />
+                <span>Cetak / Simpan PDF</span>
               </button>
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }

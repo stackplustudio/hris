@@ -22,7 +22,7 @@ export default function AdminTaxesPage() {
       try {
         const res = await api.get(`/taxes/config?tenantId=${session.tenant.id}`);
         if (res.data) setConfig(res.data);
-      } catch (error) {
+      } catch {
         toast.error('Gagal memuat konfigurasi pajak');
       }
     };
@@ -37,8 +37,8 @@ export default function AdminTaxesPage() {
         tenantId: session.tenant.id,
         ...config,
       });
-      toast.success('Konfigurasi Pajak & BPJS berhasil diperbarui di database!');
-    } catch (error) {
+      toast.success('Konfigurasi Pajak & BPJS berhasil diperbarui');
+    } catch {
       toast.error('Gagal menyimpan konfigurasi');
     } finally {
       setIsSaving(false);
@@ -52,86 +52,91 @@ export default function AdminTaxesPage() {
   if (loading) return null;
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
-      
-      <div className="bg-white/40 backdrop-blur-xl border border-white/50 p-8 rounded-[2rem] shadow-[0_8px_32px_0_rgba(31,38,135,0.05)] flex flex-col md:flex-row justify-between items-center gap-6">
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+      <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1A1A] tracking-tight">Kepatuhan Pajak & BPJS</h1>
-          <p className="text-gray-600 font-medium mt-1">Konfigurasi persentase potongan otomatis untuk PPh 21 dan asuransi.</p>
+          <h1 className="text-xl md:text-2xl font-semibold text-brand-ink-dark tracking-tight">Kepatuhan Pajak & BPJS</h1>
+          <p className="text-brand-ink-light text-sm mt-1">Konfigurasi persentase potongan otomatis untuk PPh 21 dan jaminan ketenagakerjaan.</p>
         </div>
-        <button 
+        <button
+          type="button"
           onClick={handleSaveConfig}
           disabled={isSaving}
-          className="bg-[#0052FF] text-white px-8 py-4 rounded-2xl font-bold text-sm hover:shadow-[0_8px_30px_rgb(0,82,255,0.4)] transition-all transform hover:-translate-y-1 disabled:opacity-70"
+          className="h-10 px-6 rounded-lg bg-brand-primary text-white font-medium text-sm hover:bg-brand-primary-hover active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-50"
         >
-          {isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi'}
+          <span className="whitespace-nowrap">{isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi'}</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Card BPJS */}
-        <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-8 rounded-[2rem] shadow-sm">
-          <h2 className="text-xl font-bold text-[#1A1A1A] mb-6 flex items-center gap-3">
-            <span className="p-2 bg-green-500/20 text-green-600 rounded-lg">
+        <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6">
+          <h2 className="text-base md:text-lg font-semibold text-brand-ink-dark mb-4 flex items-center gap-2.5">
+            <span className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
               <HeartPulse aria-hidden="true" size={20} strokeWidth={1.8} />
             </span>
             Potongan BPJS (Karyawan)
           </h2>
-          
-          <div className="space-y-6">
+
+          <div className="space-y-4">
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">BPJS Kesehatan (%)</label>
-              <input 
-                type="number" step="0.1" 
+              <label htmlFor="bpjs-kesehatan" className="block text-xs font-medium text-brand-ink mb-1.5">BPJS Kesehatan (%)</label>
+              <input
+                id="bpjs-kesehatan"
+                type="number"
+                step="0.1"
                 value={config.bpjsKesehatan}
                 onChange={(e) => setConfig({...config, bpjsKesehatan: parseFloat(e.target.value)})}
-                className="w-full bg-white/50 border border-white/60 text-[#1A1A1A] font-bold px-4 py-3 rounded-xl focus:ring-2 focus:ring-[#0052FF]/50 outline-none" 
+                className="w-full h-10 px-3.5 py-2 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">BPJS Ketenagakerjaan (JHT) (%)</label>
-              <input 
-                type="number" step="0.1" 
+              <label htmlFor="bpjs-tk" className="block text-xs font-medium text-brand-ink mb-1.5">BPJS Ketenagakerjaan (JHT) (%)</label>
+              <input
+                id="bpjs-tk"
+                type="number"
+                step="0.1"
                 value={config.bpjsKetenagakerjaan}
                 onChange={(e) => setConfig({...config, bpjsKetenagakerjaan: parseFloat(e.target.value)})}
-                className="w-full bg-white/50 border border-white/60 text-[#1A1A1A] font-bold px-4 py-3 rounded-xl focus:ring-2 focus:ring-[#0052FF]/50 outline-none" 
+                className="w-full h-10 px-3.5 py-2 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary tabular-nums"
               />
             </div>
           </div>
         </div>
 
         {/* Card PPh21 */}
-        <div className="bg-white/30 backdrop-blur-xl border border-white/60 p-8 rounded-[2rem] shadow-sm">
-          <h2 className="text-xl font-bold text-[#1A1A1A] mb-6 flex items-center gap-3">
-            <span className="p-2 bg-blue-500/20 text-[#0052FF] rounded-lg">
+        <div className="bg-brand-surface border border-brand-line rounded-xl shadow-xs p-6">
+          <h2 className="text-base md:text-lg font-semibold text-brand-ink-dark mb-4 flex items-center gap-2.5">
+            <span className="p-2 bg-brand-primary-light text-brand-primary rounded-lg">
               <ReceiptText aria-hidden="true" size={20} strokeWidth={1.8} />
             </span>
             Konfigurasi PPh 21 (TER)
           </h2>
-          
-          <div className="space-y-6">
+
+          <div className="space-y-4">
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">PTKP Dasar (TK/0)</label>
-              <input 
-                type="text" 
-                value={formatRupiah(config.ptkpDasar)} 
-                disabled 
-                className="w-full bg-gray-50/50 border border-white/60 text-gray-500 font-bold px-4 py-3 rounded-xl outline-none cursor-not-allowed" 
+              <label htmlFor="ptkp-dasar" className="block text-xs font-medium text-brand-ink mb-1.5">PTKP Dasar (TK/0)</label>
+              <input
+                id="ptkp-dasar"
+                type="text"
+                value={formatRupiah(config.ptkpDasar)}
+                disabled
+                className="w-full h-10 px-3.5 py-2 bg-brand-surface-secondary border border-brand-line rounded-lg text-sm text-brand-ink-light cursor-not-allowed tabular-nums"
               />
-              <p className="text-xs text-gray-500 mt-1">Penghasilan Tidak Kena Pajak ditetapkan secara global.</p>
+              <p className="text-xs text-brand-ink-light mt-1">Penghasilan Tidak Kena Pajak ditetapkan secara regulasi nasional.</p>
             </div>
-            
-            <div className="p-4 bg-[#0052FF]/5 border border-[#0052FF]/20 rounded-xl">
-              <p className="text-sm font-bold text-[#0052FF] flex items-center gap-2">
-                <Info aria-hidden="true" size={16} strokeWidth={1.8} />
-                Info Sistem
+
+            <div className="p-4 bg-brand-surface-secondary border border-brand-line rounded-lg">
+              <p className="text-xs font-semibold text-brand-ink-dark flex items-center gap-1.5">
+                <Info aria-hidden="true" size={14} strokeWidth={1.8} className="text-brand-primary" />
+                Ketentuan Sistem
               </p>
-              <p className="text-xs text-gray-600 mt-1">Sistem akan secara otomatis menerapkan Tarif Efektif Rata-rata (TER) pada perhitungan Payroll bulanan berdasarkan status PTKP karyawan.</p>
+              <p className="text-xs text-brand-ink-light mt-1 leading-relaxed">
+                Sistem secara otomatis menerapkan Tarif Efektif Rata-rata (TER) pada kalkulasi payroll bulanan sesuai status PTKP karyawan terkait.
+              </p>
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );

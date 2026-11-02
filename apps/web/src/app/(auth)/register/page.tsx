@@ -4,9 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import axios from "axios";
 import { api } from "@/lib/axios";
 import toast from "react-hot-toast";
-import { Eye, EyeOff } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 
 export default function RegisterPage() {
   const [form, setForm] = useState({
@@ -36,7 +37,6 @@ export default function RegisterPage() {
     const { name, value } = e.target;
     setForm((prev) => {
       const updated = { ...prev, [name]: value };
-      // Auto-generate subdomain saat nama perusahaan berubah
       if (name === "companyName") {
         updated.subdomain = generateSubdomain(value);
       }
@@ -48,7 +48,7 @@ export default function RegisterPage() {
     e.preventDefault();
 
     if (form.adminPassword !== form.confirmPassword) {
-      toast.error("Password dan Konfirmasi Password tidak cocok!");
+      toast.error("Password dan konfirmasi password tidak cocok.");
       return;
     }
 
@@ -72,96 +72,101 @@ export default function RegisterPage() {
         adminPassword: form.adminPassword,
       });
 
-      toast.success(res.data.message || "Akun berhasil dibuat!");
+      toast.success(res.data.message || "Akun berhasil dibuat.");
 
-      // Redirect ke login setelah 1.5 detik
       setTimeout(() => {
         router.push("/login");
       }, 1500);
-    } catch (error: any) {
-      toast.error(
-        error.response?.data?.message || "Gagal membuat akun. Coba lagi.",
-      );
+    } catch (error: unknown) {
+      let message = "Gagal membuat akun. Silakan coba lagi.";
+      if (axios.isAxiosError(error) && error.response?.data?.message) {
+        message = error.response.data.message;
+      }
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <main className="hris-auth min-h-screen w-full flex bg-[#0052FF] font-sans overflow-hidden">
+    <main className="hris-auth min-h-screen w-full flex bg-brand-background font-sans overflow-hidden">
       {/* SISI KIRI: Branding */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-16 text-white relative">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0052FF] via-blue-600 to-[#1A1A1A] opacity-90 z-0"></div>
-
+      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-14 bg-brand-primary text-white relative">
         <div className="relative z-10">
-          <Image
-            src="/logo.png"
-            alt="StackPlus Studio"
-            width={180}
-            height={90}
-            className="object-contain filter brightness-0 invert"
-            priority
-          />
+          <Link
+            href="/"
+            aria-label="StackPlus HRIS Beranda"
+            className="inline-block rounded-md focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+          >
+            <Image
+              src="/logo.png"
+              alt="StackPlus Studio"
+              width={160}
+              height={80}
+              className="object-contain filter brightness-0 invert"
+              priority
+            />
+          </Link>
         </div>
 
-        <div className="relative z-10 space-y-8 max-w-lg">
-          <h1 className="text-5xl font-extrabold tracking-tight leading-tight">
+        <div className="relative z-10 space-y-7 max-w-lg">
+          <h1 className="text-4xl font-bold tracking-tight leading-tight">
             Mulai Perjalanan Digital Anda.
           </h1>
-          <p className="text-blue-100 font-medium text-lg leading-relaxed">
+          <p className="text-white/85 text-base leading-relaxed">
             Daftar gratis selama 14 hari. Kelola karyawan, kehadiran, payroll,
             dan performa tim Anda dalam satu platform terintegrasi.
           </p>
 
           {/* Fitur-fitur unggulan */}
-          <ul className="space-y-3">
+          <ul className="space-y-2.5">
             {[
               "Manajemen Karyawan & Direktori",
               "Absensi GPS Real-time",
               "Payroll & Slip Gaji Otomatis",
               "Manajemen Cuti & Perizinan",
               "Evaluasi Kinerja (KPI)",
-            ].map((f) => (
+            ].map((feature) => (
               <li
-                key={f}
-                className="flex items-center gap-2 text-blue-100 text-sm font-medium"
+                key={feature}
+                className="flex items-center gap-2.5 text-white/90 text-sm font-medium"
               >
-                <span aria-hidden="true">✓</span>
-                {f}
+                <Check aria-hidden="true" size={16} className="text-white shrink-0" />
+                <span>{feature}</span>
               </li>
             ))}
           </ul>
 
-          <div className="pt-2">
-            <span className="inline-block bg-white/10 backdrop-blur-md border border-white/20 px-4 py-2 rounded-xl text-sm font-bold tracking-wider">
-              Gratis 14 Hari · Tidak Perlu Kartu Kredit
+          <div className="pt-1">
+            <span className="inline-block bg-white/15 border border-white/25 px-3.5 py-1.5 rounded-full text-xs font-medium">
+              Gratis 14 hari, tidak perlu kartu kredit
             </span>
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-blue-200 font-medium">
-          © 2026 StackPlus Studio. All rights reserved.
+        <div className="relative z-10 text-xs text-white/70">
+          © 2026 StackPlus Studio. Hak cipta dilindungi undang-undang.
         </div>
       </div>
 
       {/* SISI KANAN: Form Register */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-[#F5F1E8] overflow-y-auto">
-        <div className="w-full max-w-md bg-white p-10 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-gray-100 space-y-6 my-8">
-          <div className="space-y-2">
-            <h2 className="text-3xl font-extrabold text-[#1A1A1A] tracking-tight">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-brand-background overflow-y-auto">
+        <div className="w-full max-w-md bg-brand-surface p-8 sm:p-10 rounded-2xl border border-brand-line shadow-xs space-y-6 my-6">
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-bold text-brand-ink-dark tracking-tight">
               Buat Akun Perusahaan
             </h2>
-            <p className="text-gray-500 font-medium text-sm">
+            <p className="text-brand-ink-muted text-sm">
               Isi data di bawah untuk memulai trial gratis 14 hari.
             </p>
           </div>
 
           <form onSubmit={handleRegister} className="space-y-4">
             {/* Nama Perusahaan */}
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label
                 htmlFor="register-company"
-                className="text-xs font-bold text-gray-700 uppercase tracking-wider"
+                className="text-xs font-medium text-brand-ink"
               >
                 Nama perusahaan
               </label>
@@ -170,19 +175,19 @@ export default function RegisterPage() {
                 type="text"
                 name="companyName"
                 autoComplete="organization"
-                placeholder="PT. Contoh Jaya Indonesia"
+                placeholder="PT Contoh Jaya Indonesia"
                 value={form.companyName}
                 onChange={handleChange}
                 required
-                className="w-full bg-gray-50 border border-gray-200 text-[#1A1A1A] px-5 py-4 rounded-2xl font-medium focus:ring-2 focus:ring-[#0052FF] focus:bg-white outline-none transition-all"
+                className="w-full bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
               />
             </div>
 
             {/* Subdomain */}
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label
                 htmlFor="register-subdomain"
-                className="text-xs font-bold text-gray-700 uppercase tracking-wider"
+                className="text-xs font-medium text-brand-ink"
               >
                 Subdomain
               </label>
@@ -197,23 +202,22 @@ export default function RegisterPage() {
                   required
                   pattern="[a-z0-9-]+"
                   title="Hanya huruf kecil, angka, dan strip (-)"
-                  className="flex-1 bg-gray-50 border border-gray-200 text-[#1A1A1A] px-5 py-4 rounded-2xl font-medium focus:ring-2 focus:ring-[#0052FF] focus:bg-white outline-none transition-all"
+                  className="flex-1 bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
                 />
-                <span className="text-xs text-gray-400 font-medium whitespace-nowrap">
+                <span className="text-xs text-brand-ink-muted font-medium whitespace-nowrap">
                   .stackplus.id
                 </span>
               </div>
-              <p className="text-xs text-gray-400">
-                Hanya huruf kecil, angka, dan tanda strip (-). Ini akan menjadi
-                identitas unik perusahaan Anda.
+              <p className="text-xs text-brand-ink-muted">
+                Hanya huruf kecil, angka, dan tanda strip. Identitas unik perusahaan Anda.
               </p>
             </div>
 
             {/* Email Admin */}
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label
                 htmlFor="register-email"
-                className="text-xs font-bold text-gray-700 uppercase tracking-wider"
+                className="text-xs font-medium text-brand-ink"
               >
                 Email admin
               </label>
@@ -226,15 +230,15 @@ export default function RegisterPage() {
                 value={form.adminEmail}
                 onChange={handleChange}
                 required
-                className="w-full bg-gray-50 border border-gray-200 text-[#1A1A1A] px-5 py-4 rounded-2xl font-medium focus:ring-2 focus:ring-[#0052FF] focus:bg-white outline-none transition-all"
+                className="w-full bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
               />
             </div>
 
             {/* Password */}
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label
                 htmlFor="register-password"
-                className="text-xs font-bold text-gray-700 uppercase tracking-wider"
+                className="text-xs font-medium text-brand-ink"
               >
                 Password
               </label>
@@ -249,7 +253,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   required
                   minLength={8}
-                  className="w-full bg-gray-50 border border-gray-200 text-[#1A1A1A] px-5 py-4 rounded-2xl font-medium focus:ring-2 focus:ring-[#0052FF] focus:bg-white outline-none transition-all"
+                  className="w-full bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
                 />
                 <button
                   aria-label={
@@ -258,7 +262,7 @@ export default function RegisterPage() {
                       : "Tampilkan password"
                   }
                   aria-pressed={visiblePasswords.adminPassword}
-                  className="password-toggle"
+                  className="password-toggle focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
                   onClick={() =>
                     setVisiblePasswords((current) => ({
                       ...current,
@@ -277,10 +281,10 @@ export default function RegisterPage() {
             </div>
 
             {/* Konfirmasi Password */}
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label
                 htmlFor="register-password-confirm"
-                className="text-xs font-bold text-gray-700 uppercase tracking-wider"
+                className="text-xs font-medium text-brand-ink"
               >
                 Konfirmasi password
               </label>
@@ -304,7 +308,7 @@ export default function RegisterPage() {
                       ? "register-password-error"
                       : undefined
                   }
-                  className="w-full bg-gray-50 border border-gray-200 text-[#1A1A1A] px-5 py-4 rounded-2xl font-medium focus:ring-2 focus:ring-[#0052FF] focus:bg-white outline-none transition-all"
+                  className="w-full bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
                 />
                 <button
                   aria-label={
@@ -313,7 +317,7 @@ export default function RegisterPage() {
                       : "Tampilkan password"
                   }
                   aria-pressed={visiblePasswords.confirmPassword}
-                  className="password-toggle"
+                  className="password-toggle focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
                   onClick={() =>
                     setVisiblePasswords((current) => ({
                       ...current,
@@ -333,7 +337,7 @@ export default function RegisterPage() {
                 form.adminPassword !== form.confirmPassword && (
                   <p
                     aria-live="polite"
-                    className="text-xs text-red-500 font-medium"
+                    className="text-xs text-danger font-medium"
                     id="register-password-error"
                   >
                     Password tidak cocok
@@ -345,29 +349,29 @@ export default function RegisterPage() {
               type="submit"
               aria-busy={isLoading}
               disabled={isLoading}
-              className="w-full bg-[#0052FF] hover:bg-blue-700 text-white py-4 rounded-2xl font-bold text-base shadow-[0_8px_30px_rgb(0,82,255,0.3)] transition-all transform hover:-translate-y-0.5 disabled:opacity-70"
+              className="w-full bg-brand-primary hover:bg-brand-primary-dark text-white py-2.5 rounded-lg font-medium text-sm transition-colors duration-150 ease-standard shadow-xs focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50"
             >
-              {isLoading ? "Memproses..." : "Daftar sekarang"}
+              {isLoading ? "Memproses…" : "Daftar sekarang"}
             </button>
           </form>
 
-          <p className="text-center text-sm font-medium text-gray-500">
+          <p className="text-center text-sm text-brand-ink-muted">
             Sudah punya akun?{" "}
             <Link
               href="/login"
-              className="text-[#0052FF] font-bold hover:underline"
+              className="text-brand-primary font-medium hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2"
             >
               Masuk di sini
             </Link>
           </p>
 
-          <p className="text-center text-xs text-gray-400">
+          <p className="text-center text-xs text-brand-ink-muted">
             Dengan mendaftar, Anda menyetujui{" "}
-            <span className="font-semibold text-gray-500">
-              Syarat & Ketentuan
+            <span className="font-medium text-brand-ink">
+              Syarat dan Ketentuan
             </span>{" "}
-            dan{" "}
-            <span className="font-semibold text-gray-500">
+            serta{" "}
+            <span className="font-medium text-brand-ink">
               Kebijakan Privasi
             </span>{" "}
             StackPlus Studio.
