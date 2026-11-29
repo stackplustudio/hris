@@ -2,17 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { Calculator, FileText, Printer } from 'lucide-react';
-import { api } from '@/lib/axios';
+import { api, getAllPages } from '@/lib/axios';
+import { formatRupiah } from '@/lib/money';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 
 interface PayrollItem {
   id: string;
   period: string;
-  basicSalary: number;
-  allowance: number;
-  deduction: number;
-  netSalary: number;
+  basicSalary: string | number;
+  allowance: string | number;
+  deduction: string | number;
+  netSalary: string | number;
   status: string;
   employee?: {
     fullName: string;
@@ -26,19 +27,24 @@ export default function AdminPayrollPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedSlip, setSelectedSlip] = useState<PayrollItem | null>(null);
 
-  const fetchPayrolls = async () => {
-    if (!session?.tenant?.id) return;
-    try {
-      const res = await api.get(`/payroll?tenantId=${session.tenant.id}`);
-      setPayrolls(res.data);
-    } catch {
-      toast.error('Gagal memuat data payroll');
-    }
-  };
+  const [revision, setRevision] = useState(0);
+  const fetchPayrolls = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    if (!loading) fetchPayrolls();
-  }, [session, loading]);
+    const controller = new AbortController();
+    const load = async () => {
+      const tenantId = session?.tenant?.id;
+      if (!tenantId) return;
+      try {
+        const rows = await getAllPages<PayrollItem>('/payroll', { tenantId }, controller.signal);
+        if (!controller.signal.aborted) setPayrolls(rows);
+      } catch {
+        if (!controller.signal.aborted) toast.error('Data payroll gagal dimuat. Muat ulang halaman.');
+      }
+    };
+    if (!loading) void load();
+    return () => controller.abort();
+  }, [session, loading, revision]);
 
   const handleGeneratePayroll = async () => {
     if (!session?.tenant?.id) return;
@@ -55,10 +61,6 @@ export default function AdminPayrollPage() {
     } finally {
       setIsProcessing(false);
     }
-  };
-
-  const formatRupiah = (angka: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
   };
 
   const handlePrintSlip = () => {

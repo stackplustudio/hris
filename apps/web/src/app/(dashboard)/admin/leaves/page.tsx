@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios';
+import { api, getAllPages } from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -20,29 +20,31 @@ export default function AdminLeavesPage() {
   const [leaves, setLeaves] = useState<Leave[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchLeaves = async () => {
-    const currentTenantId = session?.tenant?.id;
-    if (!currentTenantId) return;
-
-    try {
-      const response = await api.get(`/leaves?tenantId=${currentTenantId}`);
-      setLeaves(response.data);
-    } catch {
-      toast.error('Gagal memuat data cuti');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [revision, setRevision] = useState(0);
+  const fetchLeaves = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    if (!authLoading) fetchLeaves();
-  }, [session, authLoading]);
+    const controller = new AbortController();
+    const load = async () => {
+      const tenantId = session?.tenant?.id;
+      if (!tenantId) return;
+      try {
+        const rows = await getAllPages<Leave>('/leaves', { tenantId }, controller.signal);
+        if (!controller.signal.aborted) setLeaves(rows);
+      } catch {
+        if (!controller.signal.aborted) toast.error('Pengajuan cuti gagal dimuat. Muat ulang halaman.');
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+    if (!authLoading) void load();
+    return () => controller.abort();
+  }, [session, authLoading, revision]);
 
   const handleUpdateStatus = async (id: string, newStatus: 'APPROVED' | 'REJECTED') => {
     try {
       await api.patch(`/leaves/${id}/status`, { 
-        status: newStatus,
-        approvedBy: session?.employee?.fullName || 'HR Administrator'
+        status: newStatus
       });
       toast.success(`Cuti berhasil ${newStatus === 'APPROVED' ? 'disetujui dan saldo cuti disesuaikan' : 'ditolak'}`);
       fetchLeaves();

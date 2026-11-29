@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios';
+import { getAllPages } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 
 interface MyGoalItem {
@@ -27,8 +27,8 @@ export default function EmployeePerformancePage() {
   useEffect(() => {
     const fetchMyGoals = async () => {
       try {
-        const res = await api.get('/performance/my-goals');
-        setGoals(res.data);
+        const rows = await getAllPages<MyGoalItem>('/performance/my-goals');
+        setGoals(rows);
       } catch {
         // Gagal memuat target
       } finally {

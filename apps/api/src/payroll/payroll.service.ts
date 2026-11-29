@@ -1,87 +1,77 @@
-import { Injectable, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { Prisma } from '@cahyodev/database';
 import { PrismaService } from '../prisma/prisma.service';
+import { AccessService, EMPLOYEE_SUMMARY } from '../common/access.service';
+import { pageArgs, pageMeta, ResourceQueryDto } from '../common/query.dto';
+import type { AuthUser } from '../auth/auth-user';
+import type { GeneratePayrollDto } from './dto/payroll.dto';
+
+const PAYROLL_SELECT = {
+  id: true,
+  tenantId: true,
+  employeeId: true,
+  period: true,
+  basicSalary: true,
+  allowance: true,
+  deduction: true,
+  netSalary: true,
+  basicSalaryRupiah: true,
+  allowanceRupiah: true,
+  deductionRupiah: true,
+  netSalaryRupiah: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  employee: { select: EMPLOYEE_SUMMARY },
+} satisfies Prisma.PayrollSelect;
 
 @Injectable()
 export class PayrollService {
-  constructor(private prisma: PrismaService) {}
-
-  async findAll(tenantId: string) {
-    return this.prisma.payroll.findMany({
-      where: { tenantId },
-      include: { employee: true },
-      orderBy: { createdAt: 'desc' },
-    });
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+  ) {}
+  async findAll(user: AuthUser, query: ResourceQueryDto, self = false) {
+    const tenantId = this.access.tenant(user, query.tenantId);
+    if (self && !user.employeeId)
+      throw new BadRequestException('Profil karyawan tidak tersedia.');
+    const where = {
+      tenantId,
+      deletedAt: null,
+      ...(self ? { employeeId: user.employeeId as string } : {}),
+      employee: { tenantId, deletedAt: null },
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.payroll.findMany({
+        where,
+        select: PAYROLL_SELECT,
+        ...pageArgs(query),
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+      this.prisma.payroll.count({ where }),
+    ]);
+    return {
+      data: data.map((row) => ({
+        ...row,
+        basicSalary: row.basicSalaryRupiah?.toString() ?? row.basicSalary,
+        allowance: row.allowanceRupiah?.toString() ?? row.allowance,
+        deduction: row.deductionRupiah?.toString() ?? row.deduction,
+        netSalary: row.netSalaryRupiah?.toString() ?? row.netSalary,
+      })),
+      meta: pageMeta(total, query),
+    };
   }
-
-  async findMyPayslips(userIdOrEmployeeId: string) {
-    const employee = await this.prisma.employee.findFirst({
-      where: {
-        OR: [
-          { id: userIdOrEmployeeId },
-          { userId: userIdOrEmployeeId },
-        ],
-      },
+  generateMonthly(user: AuthUser, input: GeneratePayrollDto): never {
+    this.access.tenant(user, input.tenantId);
+    // Job titles cannot establish an employee's salary or statutory deductions.
+    throw new UnprocessableEntityException({
+      code: 'PAYROLL_ENGINE_NOT_READY',
+      message:
+        'Payroll belum dapat dihitung. Lengkapi fondasi gaji dan mesin perhitungan pada modul payroll.',
     });
-
-    if (!employee) return [];
-
-    return this.prisma.payroll.findMany({
-      where: { employeeId: employee.id },
-      include: { employee: true },
-      orderBy: { createdAt: 'desc' },
-    });
-  }
-
-  async generateMonthly(tenantId: string, period: string) {
-    const employees = await this.prisma.employee.findMany({
-      where: { tenantId, employmentStatus: 'ACTIVE' },
-    });
-
-    let generatedCount = 0;
-
-    for (const emp of employees) {
-      const existing = await this.prisma.payroll.findUnique({
-        where: { employeeId_period: { employeeId: emp.id, period } },
-      });
-
-      if (!existing) {
-        const pos = emp.position.toLowerCase();
-        const basic = pos.includes('lead') || pos.includes('manager')
-          ? 15000000
-          : pos.includes('developer') || pos.includes('engineer')
-          ? 12000000
-          : 8000000;
-        const allow = 1000000;
-        const deduct = 0;
-
-        await this.prisma.payroll.create({
-          data: {
-            tenantId,
-            employeeId: emp.id,
-            period,
-            basicSalary: basic,
-            allowance: allow,
-            deduction: deduct,
-            netSalary: basic + allow - deduct,
-            status: 'PAID',
-          },
-        });
-        generatedCount++;
-      }
-    }
-
-    // Catat Audit Log (AUTH-07)
-    try {
-      await this.prisma.auditLog.create({
-        data: {
-          tenantId,
-          actorId: 'Admin Finance/HR',
-          action: 'GENERATE_PAYROLL',
-          entity: `Payroll: ${generatedCount} slip gaji periode ${period}`,
-        },
-      });
-    } catch (e) {}
-
-    return { message: `Berhasil generate ${generatedCount} slip gaji baru untuk periode ${period}` };
   }
 }

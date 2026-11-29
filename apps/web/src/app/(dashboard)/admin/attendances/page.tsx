@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios';
+import { api, getAllPages } from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -19,23 +19,26 @@ export default function AdminAttendancesPage() {
   const [attendances, setAttendances] = useState<Attendance[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchAttendances = async () => {
-    const currentTenantId = session?.tenant?.id;
-    if (!currentTenantId) return;
-
-    try {
-      const response = await api.get(`/attendances?tenantId=${currentTenantId}`);
-      setAttendances(response.data);
-    } catch {
-      toast.error('Gagal memuat log kehadiran');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [revision, setRevision] = useState(0);
+  const fetchAttendances = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    if (!authLoading) fetchAttendances();
-  }, [session, authLoading]);
+    const controller = new AbortController();
+    const load = async () => {
+      const tenantId = session?.tenant?.id;
+      if (!tenantId) return;
+      try {
+        const rows = await getAllPages<Attendance>('/attendances', { tenantId }, controller.signal);
+        if (!controller.signal.aborted) setAttendances(rows);
+      } catch {
+        if (!controller.signal.aborted) toast.error('Log kehadiran gagal dimuat. Muat ulang halaman.');
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+    if (!authLoading) void load();
+    return () => controller.abort();
+  }, [session, authLoading, revision]);
 
   // Koreksi manual status kehadiran oleh HR
   const handleCorrection = async (id: string, currentStatus: string) => {

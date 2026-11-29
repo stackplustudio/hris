@@ -1,49 +1,50 @@
-import { IsString, IsNotEmpty, IsDateString, IsOptional, IsEnum, IsEmail } from 'class-validator';
-
-// Menggunakan enum yang sama dengan schema Prisma
-export enum EmploymentStatus {
-  ACTIVE = 'ACTIVE',
-  PROBATION = 'PROBATION',
-  ON_LEAVE = 'ON_LEAVE',
-  RESIGNED = 'RESIGNED',
-}
+import { Transform } from 'class-transformer';
+import {
+  IsByteLength,
+  IsDateString,
+  IsEmail,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { EmploymentStatus } from '@cahyodev/database';
 
 export class CreateEmployeeDto {
-  @IsString()
-  @IsNotEmpty()
-  tenantId: string;
-
-  // 👈 TAMBAHAN BARU: Menerima input email dari form HRD
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEmail()
-  @IsNotEmpty()
-  email: string;
-
-  // 👈 TAMBAHAN BARU: Menerima input password sementara
+  @MaxLength(254)
+  email!: string;
+  @IsString()
+  @MinLength(8)
+  @IsByteLength(8, 72)
+  password!: string;
   @IsString()
   @IsNotEmpty()
-  password: string;
-
+  @MaxLength(160)
+  fullName!: string;
   @IsString()
   @IsNotEmpty()
-  fullName: string;
-
-  @IsString()
-  @IsNotEmpty()
-  position: string;
-
+  @MaxLength(120)
+  position!: string;
+  @IsOptional()
   @IsDateString()
+  joinDate?: string;
   @IsOptional()
-  joinDate?: string; // Dibuat opsional karena service punya fallback (tanggal hari ini)
-
   @IsEnum(EmploymentStatus)
-  @IsOptional()
   employmentStatus?: EmploymentStatus;
-
-  @IsString()
   @IsOptional()
+  @IsUUID()
   departmentId?: string;
-
-  @IsString()
   @IsOptional()
+  @IsUUID()
   managerId?: string;
 }

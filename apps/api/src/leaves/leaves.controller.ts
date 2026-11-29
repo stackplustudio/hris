@@ -1,61 +1,56 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth-user';
+import { IdParamDto, ResourceQueryDto } from '../common/query.dto';
 import { LeavesService } from './leaves.service';
 import { CreateLeaveDto } from './dto/create-leave.dto';
 import { UpdateLeaveDto } from './dto/update-leave.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { LeaveStatusDto } from './dto/leave-status.dto';
 
-@UseGuards(JwtAuthGuard)
 @Controller('leaves')
+@Roles('COMPANY_ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')
 export class LeavesController {
-  constructor(private readonly leavesService: LeavesService) {}
-
+  constructor(private readonly leaves: LeavesService) {}
   @Post()
-  create(@Body() createLeaveDto: CreateLeaveDto) {
-    return this.leavesService.create(createLeaveDto);
+  create(@CurrentUser() user: AuthUser, @Body() body: CreateLeaveDto) {
+    return this.leaves.create(user, body);
   }
-
-  // Endpoint khusus saldo cuti: GET /leaves/balance?employeeId=...&tenantId=...
   @Get('balance')
-  getBalance(
-    @Query('employeeId') employeeId: string,
-    @Query('tenantId') tenantId: string,
-  ) {
-    return this.leavesService.getBalance(employeeId, tenantId);
+  balance(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.leaves.getBalance(user, query);
   }
-
-  // Endpoint: GET /leaves?tenantId=123&status=PENDING
   @Get()
-  findAll(
-    @Query('tenantId') tenantId?: string,
-    @Query('employeeId') employeeId?: string,
-    @Query('status') status?: string,
-  ) {
-    if (tenantId) {
-      return this.leavesService.findAllByTenant(tenantId, status);
-    }
-    if (employeeId) {
-      return this.leavesService.findAllByEmployee(employeeId);
-    }
-    return { error: 'Please provide either tenantId or employeeId query parameter' };
+  findAll(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.leaves.findAll(user, query);
   }
-
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateLeaveDto: UpdateLeaveDto) {
-    return this.leavesService.update(id, updateLeaveDto);
-  }
-
-  // Endpoint khusus untuk tombol Approve/Reject di dashboard HR
-  @Patch(':id/status')
-  updateStatus(
-    @Param('id') id: string, 
-    @Body('status') status: 'APPROVED' | 'REJECTED',
-    @Body('approvedBy') approvedBy: string
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param() params: IdParamDto,
+    @Body() body: UpdateLeaveDto,
   ) {
-    return this.leavesService.updateStatus(id, status, approvedBy);
+    return this.leaves.update(user, params.id, body);
   }
-
+  @Patch(':id/status')
+  @Roles('COMPANY_ADMIN', 'HR_ADMIN', 'MANAGER')
+  status(
+    @CurrentUser() user: AuthUser,
+    @Param() params: IdParamDto,
+    @Body() body: LeaveStatusDto,
+  ) {
+    return this.leaves.updateStatus(user, params.id, body.status);
+  }
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.leavesService.remove(id);
+  remove(@CurrentUser() user: AuthUser, @Param() params: IdParamDto) {
+    return this.leaves.remove(user, params.id);
   }
 }

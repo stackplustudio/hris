@@ -17,6 +17,8 @@ import DashboardShell, {
   type DashboardNavigationGroup,
 } from '@/components/dashboard-shell';
 import { useAuth } from '@/hooks/useAuth';
+import { logoutSession, sessionDestination } from '@/lib/session';
+import { SessionStatus } from '@/components/session-status';
 
 const navigationGroups: DashboardNavigationGroup[] = [
   {
@@ -49,29 +51,29 @@ const navigationGroups: DashboardNavigationGroup[] = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { session, loading } = useAuth();
+  const { session, loading, error, reload } = useAuth();
 
   useEffect(() => {
     if (
       !loading &&
       session &&
-      session.role !== 'COMPANY_ADMIN' &&
-      session.role !== 'SUPER_ADMIN'
+      session.role !== 'COMPANY_ADMIN'
     ) {
-      router.replace('/employee');
+      router.replace(sessionDestination(session.role));
     }
   }, [session, loading, router]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    router.push('/login');
+  const handleLogout = async () => {
+    await logoutSession();
+    router.replace('/login');
+    router.refresh();
   };
 
   if (
-    loading ||
-    (session && session.role !== 'COMPANY_ADMIN' && session.role !== 'SUPER_ADMIN')
+    loading || !session ||
+    session.role !== 'COMPANY_ADMIN'
   ) {
-    return null;
+    return <SessionStatus error={error} onRetry={reload} />;
   }
 
   return (

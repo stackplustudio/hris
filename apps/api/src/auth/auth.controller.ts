@@ -1,96 +1,166 @@
-import { Controller, Post, Body, UnauthorizedException, Res, Get, Patch, UseGuards, Request } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
+import type { Request, Response, CookieOptions } from 'express';
 import { AuthService } from './auth.service';
-import type { Response } from 'express';
-import { JwtAuthGuard } from './jwt-auth.guard'; 
-import { PrismaService } from '../prisma/prisma.service'; 
+import {
+  ChangePasswordDto,
+  IssueResetDto,
+  LoginDto,
+  RegisterTenantDto,
+  ResetPasswordDto,
+} from './dto/auth.dto';
+import { CurrentUser, Public, Roles } from './decorators';
+import type { AuthUser } from './auth-user';
 
 @Controller('auth')
 export class AuthController {
   constructor(
-    private authService: AuthService,
-    private prisma: PrismaService
+    private readonly auth: AuthService,
+    private readonly config: ConfigService,
   ) {}
 
-  // POST /auth/login
-  @Post('login')
-  async login(@Body() body: any, @Res({ passthrough: true }) res: Response) {
-    const user = await this.authService.validateUser(body.email, body.password);
-    
-    if (!user) {
-      throw new UnauthorizedException('Email atau Password salah');
-    }
-
-    const tokens = await this.authService.login(user);
-
-    res.cookie('refresh_token', tokens.refreshToken, {
+  private options(): CookieOptions {
+    return {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: this.config.getOrThrow<string>('NODE_ENV') === 'production',
       sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 hari
-    });
-
-    return {
-      message: 'Login berhasil',
-      user: tokens.user,
-      access_token: tokens.access_token,
+      path: '/',
     };
   }
+  private setCookies(
+    response: Response,
+    result: { accessToken: string; refreshToken: string },
+  ) {
+    response.cookie('token', result.accessToken, {
+      ...this.options(),
+      maxAge: this.config.getOrThrow<number>('ACCESS_TOKEN_SECONDS') * 1000,
+    });
+    response.cookie('refresh_token', result.refreshToken, {
+      ...this.options(),
+      maxAge: this.config.getOrThrow<number>('REFRESH_TOKEN_SECONDS') * 1000,
+    });
+    response.setHeader('Cache-Control', 'no-store');
+  }
+  private refreshCookie(request: Request): string | undefined {
+    const cookies = request.cookies as Record<string, unknown> | undefined;
+    return typeof cookies?.refresh_token === 'string'
+      ? cookies.refresh_token
+      : undefined;
+  }
+  private clearCookies(response: Response) {
+    response.clearCookie('token', this.options());
+    response.clearCookie('refresh_token', this.options());
+    response.setHeader('Cache-Control', 'no-store');
+  }
 
-  // POST /auth/register — AUTH-01: Self-serve Tenant Onboarding
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async login(
+    @Body() body: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.login(body);
+    this.setCookies(response, result);
+    return { message: 'Login berhasil.', user: result.user };
+  }
+
+  @Public()
   @Post('register')
-  async register(
-    @Body() body: {
-      companyName: string;
-      subdomain: string;
-      adminEmail: string;
-      adminPassword: string;
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  register(@Body() body: RegisterTenantDto) {
+    return this.auth.registerTenant(body);
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    try {
+      const result = await this.auth.refresh(this.refreshCookie(request));
+      this.setCookies(response, result);
+      return { user: result.user };
+    } catch (error) {
+      this.clearCookies(response);
+      throw error;
     }
-  ) {
-    return this.authService.registerTenant(body);
   }
 
-  // PATCH /auth/reset-password — AUTH-05: Reset Password (tanpa email service)
-  @Patch('reset-password')
-  async resetPassword(
-    @Body() body: { email: string; newPassword: string }
-  ) {
-    return this.authService.resetPassword(body);
-  }
-
-  // GET /auth/profile — Digunakan oleh hook useAuth di Frontend
-  @UseGuards(JwtAuthGuard)
   @Get('profile')
-  async getProfile(@Request() req: any) {
-    const targetId = req.user.userId || req.user.sub || req.user.id;
-
-    const user = await this.prisma.user.findUnique({
-      where: { id: targetId },
-      include: {
-        tenant: true,
-        employee: {
-          include: { tenant: true }
-        }
-      }
-    });
-
-    let tenantData = user?.employee?.tenant || user?.tenant;
-    if (!tenantData && user?.role === 'SUPER_ADMIN') {
-      tenantData = await this.prisma.tenant.findFirst({ where: { subdomain: 'stackplus' } });
-    }
-
-    return {
-      userId: user?.id,
-      email: user?.email,
-      role: user?.role,
-      employee: user?.employee ? { id: user.employee.id, fullName: user.employee.fullName } : null,
-      tenant: tenantData ? { id: tenantData.id, name: tenantData.name } : null,
-    };
+  profile(
+    @CurrentUser() actor: AuthUser,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.auth.profile(actor);
   }
 
-  // POST /auth/logout — Hapus refresh token cookie
+  @Public()
   @Post('logout')
-  async logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie('refresh_token');
-    return { message: 'Logout berhasil' };
+  @HttpCode(200)
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const cookies = request.cookies as Record<string, unknown> | undefined;
+    const accessToken = request.headers.authorization?.startsWith('Bearer ')
+      ? request.headers.authorization.slice(7)
+      : typeof cookies?.token === 'string'
+        ? cookies.token
+        : undefined;
+    await this.auth.logout(this.refreshCookie(request), accessToken);
+    this.clearCookies(response);
+    return { message: 'Anda berhasil keluar.' };
+  }
+
+  @Roles('COMPANY_ADMIN')
+  @Post('password-reset-tokens')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  issueReset(
+    @CurrentUser() actor: AuthUser,
+    @Body() body: IssueResetDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.auth.issueReset(actor, body);
+  }
+
+  @Public()
+  @Patch('reset-password')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async reset(
+    @Body() body: ResetPasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.resetPassword(body);
+    this.clearCookies(response);
+    return result;
+  }
+
+  @Patch('password')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async changePassword(
+    @CurrentUser() actor: AuthUser,
+    @Body() body: ChangePasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.changePassword(actor, body);
+    this.clearCookies(response);
+    return result;
   }
 }

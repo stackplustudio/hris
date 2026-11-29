@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios';
+import { api, getAllPages } from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -81,16 +81,17 @@ export default function EmployeeDashboard() {
   }, []);
 
   // Ambil riwayat presensi & saldo cuti karyawan
-  const fetchDashboardData = async () => {
+  const [revision, setRevision] = useState(0);
+  const fetchDashboardData = () => setRevision(value => value + 1);
+  useEffect(() => {
+  const load = async () => {
     if (!currentEmployeeId || !currentTenantId) return;
 
     try {
-      const [resAtt, resBal] = await Promise.all([
-        api.get(`/attendances?employeeId=${currentEmployeeId}`),
+      const [list, resBal] = await Promise.all([
+        getAllPages<TodayAttendance>('/attendances', { employeeId: currentEmployeeId }),
         api.get(`/leaves/balance?employeeId=${currentEmployeeId}&tenantId=${currentTenantId}`),
       ]);
-
-      const list: TodayAttendance[] = resAtt.data;
       const presentCount = list.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length;
       setTotalPresentCount(presentCount);
 
@@ -109,12 +110,8 @@ export default function EmployeeDashboard() {
       // Gagal mengambil data
     }
   };
-
-  useEffect(() => {
-    if (!loading && currentEmployeeId) {
-      fetchDashboardData();
-    }
-  }, [loading, currentEmployeeId]);
+    if (!loading && currentEmployeeId) void load();
+  }, [loading, currentEmployeeId, currentTenantId, revision]);
 
   if (loading) {
     return (

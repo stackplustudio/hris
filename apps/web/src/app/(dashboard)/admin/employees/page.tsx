@@ -10,7 +10,7 @@ import {
   Upload,
   UserPlus,
 } from 'lucide-react';
-import { api } from '@/lib/axios';
+import { api, getAllPages } from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -35,23 +35,26 @@ export default function AdminEmployeesPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchEmployees = async () => {
-    const tenantId = session?.tenant?.id;
-    if (!tenantId) return;
-
-    try {
-      const res = await api.get(`/employees?tenantId=${tenantId}`);
-      setEmployees(res.data);
-    } catch {
-      toast.error('Gagal memuat direktori karyawan');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [revision, setRevision] = useState(0);
+  const fetchEmployees = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    if (!authLoading) fetchEmployees();
-  }, [session, authLoading]);
+    const controller = new AbortController();
+    const load = async () => {
+      const tenantId = session?.tenant?.id;
+      if (!tenantId) return;
+      try {
+        const rows = await getAllPages<EmployeeItem>('/employees', { tenantId }, controller.signal);
+        if (!controller.signal.aborted) setEmployees(rows);
+      } catch {
+        if (!controller.signal.aborted) toast.error('Direktori karyawan gagal dimuat. Muat ulang halaman.');
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+    if (!authLoading) void load();
+    return () => controller.abort();
+  }, [session, authLoading, revision]);
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Apakah Anda yakin ingin menghapus data karyawan ${name}?`)) return;
@@ -65,22 +68,19 @@ export default function AdminEmployeesPage() {
     }
   };
 
-  // Salin link aktivasi & kredensial login karyawan untuk onboarding
-  const handleCopyInvite = (emp: EmployeeItem) => {
-    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://stackplus.id/login';
-    const message = `Halo ${emp.fullName},\n\nAkun portal StackPlus HRIS Anda telah dibuat.\n\nTautan Portal: ${loginUrl}\nEmail: ${emp.user?.email || '-'}\nPassword Default: Stackplus123!\n\nSilakan login dan segera perbarui password Anda.`;
-
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(message);
-      toast.success(`Kredensial dan tautan undangan ${emp.fullName} berhasil disalin ke clipboard.`);
-    } else {
-      toast.success(`Email: ${emp.user?.email || '-'}`);
+  const handleCopyInvite = async (emp: EmployeeItem) => {
+    const message = `Halo ${emp.fullName},\n\nAkun StackPlus HRIS Anda telah dibuat.\nTautan masuk: ${window.location.origin}/login\nEmail: ${emp.user?.email ?? ''}\n\nMinta password sementara kepada admin melalui saluran pribadi. Anda wajib menggantinya saat pertama masuk.`;
+    try {
+      await navigator.clipboard.writeText(message);
+      toast.success('Tautan masuk dan email berhasil disalin.');
+    } catch {
+      toast.error('Tautan gagal disalin. Salin alamat halaman login secara manual.');
     }
   };
 
   // Unduh contoh template CSV
   const handleDownloadTemplate = () => {
-    const template = 'fullName,email,password,position,employmentStatus\nBudi Santoso,budi@stackplustudio.com,Password123!,Frontend Developer,ACTIVE\nCitra Dewi,citra@stackplustudio.com,Password123!,Product Designer,PROBATION';
+    const template = 'fullName,email,password,position,employmentStatus';
     const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -130,7 +130,7 @@ export default function AdminEmployeesPage() {
             payload.push({
               fullName,
               email,
-              password: password || 'Stackplus123!',
+              password,
               position,
               employmentStatus: employmentStatus || 'ACTIVE',
             });

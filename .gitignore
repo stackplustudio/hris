@@ -1,41 +1,111 @@
-$ignoreContent = @"
 # Dependencies
-node_modules
+node_modules/
 .pnp
 .pnp.*
 
-# Environment
+# Secrets and local environment; only reviewed root templates are shareable.
 .env
 .env.*
 !.env.example
-
-# Builds & Cache
-.turbo
-dist
-.next
-out
-build
-.vercel
-
-# Database
-/generated/prisma
-*.db
-*.sqlite
-
-# Logs
-coverage
-*.log
-.pnpm-debug.log*
-
-# Misc
-.DS_Store
+!.env.test.example
+.envrc
+*.local.env
+.npmrc.local
+.netrc
 *.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa
+id_ed25519
+credentials*.json
+service-account*.json
+*-service-account.json
+
+# Build outputs and caches
+.turbo/
+dist/
+.next/
+out/
+build/
+.vercel/
+.cache/
+.swc/
+.eslintcache
 *.tsbuildinfo
 next-env.d.ts
-"@
 
-# Documentation
-/docs
-/.hallmark
+# Local databases, exports, and backups; Prisma migration SQL stays tracked.
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.backup
+*.sql.gz
+*.sql.zip
+dump*.sql
+backup*.sql
+/backups/
+/dumps/
+/exports/
+/uploads/
+/private/
+/generated/prisma/
 
-Set-Content -Path ".gitignore" -Value $ignoreContent -Force
+# Original brand/design files; runtime assets in apps/web/public stay tracked.
+/image/
+*.psd
+*.psb
+*.ai
+*.aep
+*.sketch
+*.fig
+*.xd
+*.blend
+*.zip
+*.7z
+*.rar
+
+# Test evidence and local diagnostics
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+**/playwright/.auth/
+*.log
+.m0-*
+
+# Editor, temporary, and lockfile backup files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.tmp/
+.temp/
+/tmp/
+/temp/
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+pnpm-lock.yaml.*
+
+# Internal references and local agent state
+/docs/
+/.hallmark/
+.codebase-memory/
+.tsupgrader/
+.codex/
+.agents/
+.claude/
+.cursor/
+/.neon
+/PR-DRAFT.md

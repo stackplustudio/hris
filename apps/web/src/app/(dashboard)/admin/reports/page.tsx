@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { api } from '@/lib/axios';
+import { getAllPages } from '@/lib/axios';
+import { csvCell } from '@/lib/csv';
+
+interface AttendanceExport { id: string; date: string; checkIn: string | null; checkOut: string | null; status: string; location: string | null; employee: { fullName: string } | null }
+interface PayrollExport { id: string; period: string; basicSalary: string | number; allowance: string | number; deduction: string | number; netSalary: string | number; status: string; employee: { fullName: string } | null }
 import { useAuth } from '@/hooks/useAuth';
 
 export default function AdminReportsPage() {
@@ -10,7 +14,6 @@ export default function AdminReportsPage() {
   const [isExportingAttendance, setIsExportingAttendance] = useState(false);
   const [isExportingPayroll, setIsExportingPayroll] = useState(false);
 
-  // Helper untuk men-download file CSV di browser
   const downloadCSV = (content: string, filename: string) => {
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -23,33 +26,30 @@ export default function AdminReportsPage() {
     URL.revokeObjectURL(url);
   };
 
-  // Ekspor Riwayat Presensi ke CSV Riil
   const handleExportAttendance = async () => {
     const tenantId = session?.tenant?.id;
     if (!tenantId) return toast.error('Sesi tidak valid');
 
     setIsExportingAttendance(true);
     try {
-      const res = await api.get(`/attendances?tenantId=${tenantId}`);
-      const data = res.data;
+      const data = await getAllPages<AttendanceExport>('/attendances', { tenantId });
 
       if (!data || data.length === 0) {
         return toast.error('Belum ada data presensi untuk diekspor');
       }
 
-      // Susun CSV Header & Baris
-      const headers = ['ID Presensi', 'Nama Karyawan', 'Tanggal', 'Jam Masuk', 'Jam Pulang', 'Status Kehadiran', 'Lokasi'];
-      const rows = data.map((item: any) => [
+          const headers = ['ID Presensi', 'Nama Karyawan', 'Tanggal', 'Jam Masuk', 'Jam Pulang', 'Status Kehadiran', 'Lokasi'];
+      const rows = data.map((item) => [
         item.id,
-        `"${item.employee?.fullName || 'Karyawan'}"`,
+        item.employee?.fullName ?? '',
         item.date ? new Date(item.date).toLocaleDateString('id-ID') : '-',
         item.checkIn ? new Date(item.checkIn).toLocaleTimeString('id-ID') : '-',
         item.checkOut ? new Date(item.checkOut).toLocaleTimeString('id-ID') : 'Belum Pulang',
         item.status,
-        `"${item.location || '-'}"`,
+        item.location ?? '',
       ]);
 
-      const csvContent = [headers.join(','), ...rows.map((r: any) => r.join(','))].join('\n');
+      const csvContent = [headers.join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\n');
       const dateStr = new Date().toISOString().split('T')[0];
       downloadCSV(csvContent, `Laporan_Presensi_${dateStr}.csv`);
 
@@ -61,26 +61,23 @@ export default function AdminReportsPage() {
     }
   };
 
-  // Ekspor Riwayat Penggajian (Payroll) ke CSV Riil
   const handleExportPayroll = async () => {
     const tenantId = session?.tenant?.id;
     if (!tenantId) return toast.error('Sesi tidak valid');
 
     setIsExportingPayroll(true);
     try {
-      const res = await api.get(`/payroll?tenantId=${tenantId}`);
-      const data = res.data;
+      const data = await getAllPages<PayrollExport>('/payroll', { tenantId });
 
       if (!data || data.length === 0) {
         return toast.error('Belum ada data penggajian untuk diekspor');
       }
 
-      // Susun CSV Header & Baris
-      const headers = ['ID Payroll', 'Nama Karyawan', 'Periode', 'Gaji Pokok', 'Tunjangan', 'Potongan', 'Gaji Bersih', 'Status'];
-      const rows = data.map((item: any) => [
+          const headers = ['ID Payroll', 'Nama Karyawan', 'Periode', 'Gaji Pokok', 'Tunjangan', 'Potongan', 'Gaji Bersih', 'Status'];
+      const rows = data.map((item) => [
         item.id,
-        `"${item.employee?.fullName || 'Karyawan'}"`,
-        `"${item.period}"`,
+        item.employee?.fullName ?? '',
+        item.period,
         item.basicSalary,
         item.allowance,
         item.deduction,
@@ -88,7 +85,7 @@ export default function AdminReportsPage() {
         item.status,
       ]);
 
-      const csvContent = [headers.join(','), ...rows.map((r: any) => r.join(','))].join('\n');
+      const csvContent = [headers.join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\n');
       const dateStr = new Date().toISOString().split('T')[0];
       downloadCSV(csvContent, `Laporan_Penggajian_${dateStr}.csv`);
 

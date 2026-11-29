@@ -1,0 +1,8 @@
+{
+  "rootDir": "..",
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "testEnvironment": "node",
+  "testMatch": ["<rootDir>/test/**/*.http-spec.ts"],
+  "setupFiles": ["<rootDir>/test/setup-unit.ts"],
+  "transform": { "^.+\\.(t|j)s$": ["ts-jest", { "tsconfig": { "module": "CommonJS", "moduleResolution": "Node", "resolvePackageJsonExports": false } }] }
+}

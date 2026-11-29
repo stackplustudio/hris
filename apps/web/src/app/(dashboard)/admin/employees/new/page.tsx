@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Check, FileText, IdCard, ReceiptText } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import axios from 'axios';
 import { api } from '@/lib/axios';
 import toast from 'react-hot-toast';
@@ -20,32 +20,7 @@ export default function NewEmployeePage() {
     password: '',
     position: '',
     employmentStatus: 'ACTIVE',
-    nik: '',
-    npwp: '',
   });
-
-  // State Dokumen Karyawan
-  const [documents, setDocuments] = useState({
-    contractFile: null as string | null,
-    ktpFile: null as string | null,
-    npwpFile: null as string | null,
-  });
-
-  const handleFileUpload = (type: 'contractFile' | 'ktpFile' | 'npwpFile', e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Ukuran berkas maksimal 5MB');
-      return;
-    }
-
-    setDocuments((prev) => ({
-      ...prev,
-      [type]: file.name,
-    }));
-    toast.success(`Berkas ${file.name} siap diunggah.`);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,11 +50,10 @@ export default function NewEmployeePage() {
 
   return (
     <div className="p-6 md:p-8 max-w-4xl mx-auto space-y-6">
-      {/* Header */}
       <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-brand-ink-dark tracking-tight">Pendaftaran Karyawan Baru</h1>
-          <p className="text-sm text-brand-ink-muted">Buat profil kerja, akun kredensial portal, dan unggah dokumen pendukung.</p>
+          <p className="text-sm text-brand-ink-muted">Buat profil kerja dan password sementara untuk akses portal.</p>
         </div>
         <Link 
           href="/admin/employees" 
@@ -89,12 +63,8 @@ export default function NewEmployeePage() {
           <span>Kembali ke Direktori</span>
         </Link>
       </div>
-
-      {/* Form Card */}
       <div className="bg-brand-surface border border-brand-line p-6 md:p-8 rounded-xl shadow-xs">
         <form onSubmit={handleSubmit} className="space-y-8">
-          
-          {/* Bagian 1: Data Utama Karyawan */}
           <div className="space-y-4">
             <div className="space-y-0.5">
               <h2 className="text-base font-semibold text-brand-ink-dark">1. Informasi Profil & Akses Portal</h2>
@@ -102,62 +72,61 @@ export default function NewEmployeePage() {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Nama Lengkap */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-brand-ink">Nama Lengkap</label>
+                <label className="block text-xs font-medium text-brand-ink" htmlFor="employee-fullName">Nama Lengkap</label>
                 <input
                   type="text"
                   required
+                  id="employee-fullName"
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark placeholder:text-brand-ink-muted focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
                   placeholder="Contoh: Pratama Arhan"
                 />
               </div>
-
-              {/* Email Perusahaan */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-brand-ink">Email Perusahaan (Untuk Login)</label>
+                <label className="block text-xs font-medium text-brand-ink" htmlFor="employee-email">Email Perusahaan (Untuk Login)</label>
                 <input
                   type="email"
                   required
+                  id="employee-email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark placeholder:text-brand-ink-muted focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
                   placeholder="arhan@stackplustudio.com"
                 />
               </div>
-
-              {/* Password Awal */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-brand-ink">Password Akun</label>
+                <label className="block text-xs font-medium text-brand-ink" htmlFor="employee-password">Password Akun</label>
                 <input
                   type="password"
                   required
+                  id="employee-password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark placeholder:text-brand-ink-muted focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
-                  placeholder="Minimal 6 karakter"
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  placeholder="Minimal 8 karakter"
                 />
               </div>
-
-              {/* Posisi / Jabatan */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-brand-ink">Posisi / Jabatan</label>
+                <label className="block text-xs font-medium text-brand-ink" htmlFor="employee-position">Posisi / Jabatan</label>
                 <input
                   type="text"
                   required
+                  id="employee-position"
                   value={formData.position}
                   onChange={(e) => setFormData({ ...formData, position: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark placeholder:text-brand-ink-muted focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
                   placeholder="Contoh: Senior Frontend Developer"
                 />
               </div>
-
-              {/* Status Karyawan */}
               <div className="md:col-span-2 space-y-1.5">
-                <label className="block text-xs font-medium text-brand-ink">Status Ikatan Kerja</label>
+                <label className="block text-xs font-medium text-brand-ink" htmlFor="employee-employmentStatus">Status Ikatan Kerja</label>
                 <select
+                  id="employee-employmentStatus"
                   value={formData.employmentStatus}
                   onChange={(e) => setFormData({ ...formData, employmentStatus: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-line-strong rounded-lg text-sm text-brand-ink-dark focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
@@ -170,96 +139,7 @@ export default function NewEmployeePage() {
             </div>
           </div>
 
-          {/* Bagian 2: Upload Dokumen Karyawan */}
-          <div className="space-y-4 pt-6 border-t border-brand-line">
-            <div className="space-y-0.5">
-              <h2 className="text-base font-semibold text-brand-ink-dark">2. Dokumen Legalitas Karyawan</h2>
-              <p className="text-xs text-brand-ink-muted">Unggah berkas kontrak kerja, identitas KTP, dan NPWP untuk arsip kepatuhan.</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Berkas Kontrak Kerja */}
-              <div className="bg-brand-surface-alt/50 border border-dashed border-brand-line-strong rounded-lg p-5 text-center space-y-3">
-                <div className="w-10 h-10 bg-brand-primary-soft text-brand-primary rounded-lg flex items-center justify-center mx-auto">
-                  <FileText aria-hidden="true" size={20} strokeWidth={1.8} />
-                </div>
-                <div className="space-y-0.5">
-                  <p className="text-xs font-medium text-brand-ink-dark">Surat Perjanjian Kerja</p>
-                  <p className="text-xs text-brand-ink-muted">Format PDF (Maks. 5MB)</p>
-                </div>
-                {documents.contractFile ? (
-                  <p className="text-xs font-medium text-success truncate flex items-center justify-center gap-1">
-                    <Check aria-hidden="true" size={14} />
-                    <span>{documents.contractFile}</span>
-                  </p>
-                ) : (
-                  <label className="inline-flex items-center justify-center px-3.5 py-1.5 bg-brand-surface text-brand-primary font-medium text-xs rounded-md shadow-xs border border-brand-line-strong cursor-pointer hover:bg-brand-surface-alt transition-colors duration-150 ease-standard focus-within:outline-2 focus-within:outline-brand-primary focus-within:outline-offset-2 active:scale-[0.98]">
-                    <span>Pilih Berkas</span>
-                    <input 
-                      type="file" 
-                      accept=".pdf" 
-                      className="hidden" 
-                      onChange={(e) => handleFileUpload('contractFile', e)}
-                    />
-                  </label>
-                )}
-              </div>
-
-              {/* Berkas KTP */}
-              <div className="bg-brand-surface-alt/50 border border-dashed border-brand-line-strong rounded-lg p-5 text-center space-y-3">
-                <div className="w-10 h-10 bg-success-soft text-success rounded-lg flex items-center justify-center mx-auto">
-                  <IdCard aria-hidden="true" size={20} strokeWidth={1.8} />
-                </div>
-                <div className="space-y-0.5">
-                  <p className="text-xs font-medium text-brand-ink-dark">Scan / Foto KTP</p>
-                  <p className="text-xs text-brand-ink-muted">Format JPG, PNG, PDF</p>
-                </div>
-                {documents.ktpFile ? (
-                  <p className="text-xs font-medium text-success truncate flex items-center justify-center gap-1">
-                    <Check aria-hidden="true" size={14} />
-                    <span>{documents.ktpFile}</span>
-                  </p>
-                ) : (
-                  <label className="inline-flex items-center justify-center px-3.5 py-1.5 bg-brand-surface text-brand-primary font-medium text-xs rounded-md shadow-xs border border-brand-line-strong cursor-pointer hover:bg-brand-surface-alt transition-colors duration-150 ease-standard focus-within:outline-2 focus-within:outline-brand-primary focus-within:outline-offset-2 active:scale-[0.98]">
-                    <span>Pilih Berkas</span>
-                    <input 
-                      type="file" 
-                      accept=".jpg,.jpeg,.png,.pdf" 
-                      className="hidden" 
-                      onChange={(e) => handleFileUpload('ktpFile', e)}
-                    />
-                  </label>
-                )}
-              </div>
-
-              {/* Berkas NPWP */}
-              <div className="bg-brand-surface-alt/50 border border-dashed border-brand-line-strong rounded-lg p-5 text-center space-y-3">
-                <div className="w-10 h-10 bg-warning-soft text-warning rounded-lg flex items-center justify-center mx-auto">
-                  <ReceiptText aria-hidden="true" size={20} strokeWidth={1.8} />
-                </div>
-                <div className="space-y-0.5">
-                  <p className="text-xs font-medium text-brand-ink-dark">Kartu NPWP</p>
-                  <p className="text-xs text-brand-ink-muted">Format JPG, PNG, PDF</p>
-                </div>
-                {documents.npwpFile ? (
-                  <p className="text-xs font-medium text-success truncate flex items-center justify-center gap-1">
-                    <Check aria-hidden="true" size={14} />
-                    <span>{documents.npwpFile}</span>
-                  </p>
-                ) : (
-                  <label className="inline-flex items-center justify-center px-3.5 py-1.5 bg-brand-surface text-brand-primary font-medium text-xs rounded-md shadow-xs border border-brand-line-strong cursor-pointer hover:bg-brand-surface-alt transition-colors duration-150 ease-standard focus-within:outline-2 focus-within:outline-brand-primary focus-within:outline-offset-2 active:scale-[0.98]">
-                    <span>Pilih Berkas</span>
-                    <input 
-                      type="file" 
-                      accept=".jpg,.jpeg,.png,.pdf" 
-                      className="hidden" 
-                      onChange={(e) => handleFileUpload('npwpFile', e)}
-                    />
-                  </label>
-                )}
-              </div>
-            </div>
-          </div>
+          <p className="border-t border-brand-line pt-6 text-sm text-brand-ink-muted">Penyimpanan dokumen belum tersedia. Formulir ini menyimpan profil kerja dan akun masuk.</p>
 
           <div className="pt-2 flex justify-end">
             <button

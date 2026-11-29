@@ -4,6 +4,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { getErrorMessage } from '@/lib/error-messages';
 import { LogOut, Menu, X, type LucideIcon } from 'lucide-react';
 
 export type DashboardNavigationItem = {
@@ -20,7 +22,7 @@ export type DashboardNavigationGroup = {
 type DashboardShellProps = {
   children: React.ReactNode;
   groups: DashboardNavigationGroup[];
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
   userName: string;
 };
 
@@ -32,6 +34,13 @@ export default function DashboardShell({
 }: DashboardShellProps) {
   const pathname = usePathname();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try { await onLogout(); }
+    catch (error) { toast.error(getErrorMessage(error)); }
+    finally { setIsLoggingOut(false); }
+  };
 
   useEffect(() => {
     if (!isMobileNavOpen) return;
@@ -116,11 +125,13 @@ export default function DashboardShell({
         <div className="hris-sidebar-footer">
           <button
             className="hris-logout focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
-            onClick={onLogout}
+            onClick={() => { void handleLogout(); }}
+            disabled={isLoggingOut}
+            aria-busy={isLoggingOut}
             type="button"
           >
             <LogOut aria-hidden="true" size={20} strokeWidth={1.8} />
-            <span>Keluar akun</span>
+            <span>{isLoggingOut ? 'Mengakhiri sesi...' : 'Keluar akun'}</span>
           </button>
         </div>
       </aside>

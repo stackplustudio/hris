@@ -1,0 +1,116 @@
+# Verifikasi perubahan Neon dan testing HRIS
+
+Tanggal: 29 November 2026. Branch: feat/hris-m0-technical-foundation.
+
+**Status modul 0: belum selesai.** Penyesuaian konfigurasi sudah tersedia dan quality gate tanpa database nyata lulus. Migrasi PostgreSQL nyata, reconciliation yang selesai tanpa drift, dan integration test dedicated Neon belum lulus.
+
+## File yang diubah pada penyesuaian ini
+
+| Kelompok | File |
+|---|---|
+| Contoh environment dan pengabaian secret | [.env.example](./.env.example), [.env.test.example](./.env.test.example), [.gitignore](./.gitignore) |
+| Perintah proyek | [package.json](./package.json), [API package.json](./apps/api/package.json) |
+| Prisma connection/test safety | [test-safety.ts](./packages/database/test-safety.ts), [database exports](./packages/database/index.ts) |
+| Environment API | [environment.ts](./apps/api/src/config/environment.ts), [app.module.ts](./apps/api/src/app.module.ts) |
+| Regression konfigurasi | [environment.spec.ts](./apps/api/src/config/environment.spec.ts), [database-safety.spec.ts](./apps/api/src/config/database-safety.spec.ts) |
+| Setup dan integration test | [setup-unit.ts](./apps/api/test/setup-unit.ts), [test-safety.guard.ts](./apps/api/test/test-safety.guard.ts), [app.e2e-spec.ts](./apps/api/test/app.e2e-spec.ts) |
+| Runner dan pengujian runner | [database.cjs](./scripts/database.cjs), [database.test.cjs](./scripts/database.test.cjs) |
+| CI | [ci.yml](./.github/workflows/ci.yml), [security.yml](./.github/workflows/security.yml), [docker-optional.yml](./.github/workflows/docker-optional.yml) |
+| Referensi arsitektur terkait keputusan baru | [AGENTS](./docs/AGENTS.md), [architecture](./docs/architecture.md), [database standards](./docs/database-standards.md), [environment registry](./docs/env-and-secrets.md), [security rules](./docs/security-rules.md), [testing runbook](./docs/testing-runbook.md), [CI/CD](./docs/ci-cd.md), [security scanning](./docs/security-scanning.md) |
+| Panduan dan laporan | [FOUNDATION](./FOUNDATION.md), [NEON-TESTING](./NEON-TESTING.md), laporan ini |
+
+[.env](./.env) di root dibuat sebagai file lokal yang diabaikan Git. Koneksi berasal dari [apps/api/.env](./apps/api/.env), yang tetap ada dan tidak diubah. Kredensial database lama dipertahankan; secret JWT lokal access/refresh dibuat baru dan terpisah.
+
+Schema [Prisma aktif](./packages/database/prisma/schema.prisma) sudah memakai PostgreSQL serta directUrl yang sesuai Prisma 5.22. Penyesuaian strategi ini tidak memerlukan upgrade Prisma, adapter baru, atau perubahan model/migrasi tambahan. Dockerfile dan Compose tetap dipertahankan.
+
+## Environment yang diperlukan
+
+Aplikasi memakai DATABASE_URL pooled Neon dan DIRECT_URL direct pada endpoint/database/role sama, dengan TLS. Runner memuat .env root; file API lama menjadi fallback bila root belum ada. Environment platform/shell tetap diutamakan.
+
+Database test memerlukan TEST_DATABASE_URL, TEST_DIRECT_URL, dan TEST_DATABASE_TARGET pada file .env.test atau CI. Template disediakan. File test tidak boleh menimpa URL aplikasi, daftar endpoint terlindungi, atau NODE_ENV.
+
+PROTECTED_DATABASE_TARGETS menyimpan identitas endpoint aplikasi/production tanpa kredensial; runner otomatis menambahkan endpoint koneksi aplikasi aktif. TEST_DATABASE_TARGET harus cocok persis. Endpoint test harus berbeda, database bernama *_test/test_*, dan role memiliki segmen test. Role Neon test tidak boleh memiliki atau mewarisi superuser, create role/database, replication, atau bypass RLS.
+
+Pembatasan hak akses di Neon tetap wajib; validasi URL bukan pengganti izin database. Gunakan branch/project test schema-only atau database kosong, tanpa data production. Database test dan role terbatas belum disediakan pada sesi ini.
+
+DB_MIGRATION_TARGET hanya diisi untuk migrasi aplikasi setelah target, backup, dan reconciliation ditinjau. Nilai ini sengaja belum diisi otomatis pada .env root.
+
+## Menjalankan migration dan testing tanpa Docker
+
+Panduan lengkap dan langkah provisioning ada di [NEON-TESTING](./NEON-TESTING.md).
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm db:generate
+pnpm db:validate
+
+# Pemeriksaan aplikasi baca-saja; pending/drift menghasilkan nonzero.
+pnpm db:check
+
+# Setelah dedicated Neon test dikonfigurasi.
+pnpm db:migrate:test
+pnpm db:check:test
+pnpm test:e2e
+
+pnpm typecheck
+pnpm lint
+pnpm test:cov
+pnpm test:database-safety
+pnpm test:security
+pnpm build
+pnpm --filter web exec playwright install chromium
+pnpm test:browser
+pnpm audit --prod --audit-level high
+pnpm audit --audit-level high
+```
+
+Migration menggunakan migrate deploy ke DIRECT_URL. Runner memeriksa identitas server dan hak role sebelum migrasi test atau penulisan fixture. Tidak ada fallback ke URL aplikasi. URL/password disalurkan lewat environment child dan disunting dari output error, bukan dimasukkan ke argumen command.
+
+Untuk aplikasi existing, selesaikan reconciliation dan peninjauan backup dahulu, isi DB_MIGRATION_TARGET, lalu gunakan pnpm db:migrate. Jangan menandai migrasi applied hanya karena sebagian tabel sudah ada.
+
+## Hasil verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Prisma Client generate dan validasi schema | Lulus, Prisma 5.22.0 |
+| Koneksi Neon pooled | Berhasil; database dan role sesuai URL, hanya query identitas baca-saja |
+| Koneksi Neon direct | Berhasil untuk migrate status dan schema diff baca-saja |
+| Lint dan typecheck semua workspace | Lulus |
+| Production build API, web, database | Lulus |
+| Unit + HTTP mock | 274 tes, 17 suite lulus |
+| Coverage API | Statements 94.37%, branches 84.31%, functions 80.71%, lines 93.79%; threshold tetap 70% |
+| Regression runner/environment | 9 tes lulus, tanpa database |
+| Security HTTP terpisah | 50 tes lulus; suite ini juga termasuk dalam unit/HTTP di atas |
+| Browser | 30 tes lulus pada desktop, tablet, mobile; API mock |
+| Audit production | 0 high/critical, 11 moderate |
+| Audit seluruh dependency | 0 high/critical, 27 moderate dan 2 low |
+| YAML workflow dan struktur gate | Parse lulus; tidak ada PostgreSQL service container atau command Docker pada workflow utama; job integration tetap wajib |
+| Migration test dan integration nyata | Terblokir sebelum koneksi test: TEST_DATABASE_URL, TEST_DIRECT_URL, dan TEST_DATABASE_TARGET belum tersedia |
+| Schema reconciliation aplikasi existing | Belum lulus: ditemukan drift dan tiga migrasi belum tercatat diterapkan |
+| GitHub Actions, Gitleaks native, Trivy filesystem | Konfigurasi disiapkan, belum dieksekusi di GitHub |
+| Docker build/container scan | Opsional; tidak dijalankan pada sesi ini |
+
+Bukti perintah tersedia pada log .m0-neon-* yang diabaikan Git. Kegagalan preflight integration menghasilkan exit code 1; tidak diubah menjadi skip atau dianggap berhasil.
+
+Diagnostik Neon existing menemukan perubahan yang masih diperlukan pada tabel sesi/pemulihan password, enum peran dan status, kolom uang integer/timestamp, index, serta foreign key tenant. Ketiga migrasi belum tercatat diterapkan. Ini bukan bukti database kosong. Tidak ada migrate deploy, migrate resolve, db push, reset, atau penulisan fixture yang dijalankan terhadap koneksi aplikasi existing.
+
+## Audit akhir perubahan
+
+- Core: status pending database dan batas pengujian dinyatakan jelas; tidak ada klaim modul selesai, security scan lulus, atau integrasi nyata lulus tanpa bukti.
+- Code comments: komentar baru menjelaskan isolasi endpoint dan penyaluran secret; tidak memakai banner, emoji, atau narasi tiap baris. Filter komentar tidak dipakai untuk mengubah business logic.
+- Copywriting: error menyebut variabel yang harus diisi; panduan menjelaskan perintah dan kegagalan yang nyata.
+- UI/human/layoutmobile: tidak ada perubahan UI/CSS pada penyesuaian Neon ini. Browser test yang dipertahankan memeriksa reflow desktop/tablet/mobile, 200% text size, keyboard, focus, kontras, serta state sesi. Hasil ini tidak mengklaim audit seluruh modul HRIS.
+- Test keselamatan mencakup URL aplikasi sebagai test, denylist kosong, endpoint tumpang tindih, alias loopback, role administratif, identitas server berbeda, TLS salah, query routing/schema override, serta URL/password pada output.
+
+Codebase Memory digunakan untuk menelusuri pengaman dan konfigurasi; index diperbarui setelah perubahan. Pemeriksaan source langsung melengkapi cakupan graph yang bersifat best effort.
+
+## Pekerjaan yang masih tersisa
+
+1. Provision dedicated Neon test dan role terbatas; isi .env.test melalui file lokal, bukan chat.
+2. Jalankan migrate deploy pada Neon test, pastikan status dan schema diff bersih, lalu luluskan integration test PostgreSQL nyata.
+3. Tinjau baseline/reconciliation database existing pada lingkungan terpisah yang aman, termasuk backup dan isi riwayat migrasi. Jangan langsung menerapkan tiga migrasi pada database existing berdasarkan status pending saja.
+4. Konfigurasikan GitHub environment hris-integration: dua URL sebagai Secrets, target test dan daftar endpoint production sebagai Variables. Jalankan pipeline sebenarnya dan jadikan database-integration required check.
+5. Jalankan Gitleaks native dan Trivy filesystem pada CI; Docker hanya diperlukan jika memilih jalur validasi/deployment container.
+6. Tutup audit dan commit final modul 0 setelah gate wajib PostgreSQL berhasil. Perubahan saat ini berada pada branch modul 0; modul belum ditandai selesai.
+
+Referensi koneksi: [Neon Prisma guide](https://neon.com/docs/guides/prisma). Panduan provider saat ini membahas Prisma lebih baru; proyek ini mempertahankan Prisma 5 sesuai arsitektur, dengan pasangan pooled/direct yang telah diverifikasi baca-saja.

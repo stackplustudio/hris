@@ -1,15 +1,15 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth-user';
+import { ResourceQueryDto } from '../common/query.dto';
 import { DashboardService } from './dashboard.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
-@UseGuards(JwtAuthGuard)
 @Controller('dashboard')
+@Roles('COMPANY_ADMIN', 'HR_ADMIN', 'MANAGER')
 export class DashboardController {
-  constructor(private readonly dashboardService: DashboardService) {}
-
+  constructor(private readonly dashboard: DashboardService) {}
   @Get('summary')
-  getSummary(@Query('tenantId') tenantId: string) {
-    // 👇 NAMA FUNGSI DIUBAH DI SINI! 👇
-    return this.dashboardService.getDashboardStats(tenantId); 
+  summary(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.dashboard.getDashboardStats(user, query.tenantId);
   }
 }
