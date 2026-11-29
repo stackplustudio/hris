@@ -1,0 +1,17 @@
+name: Optional Docker validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/api/Dockerfile -t stackplus-hris-api:scan .
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: stackplus-hris-api:scan
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          format: table

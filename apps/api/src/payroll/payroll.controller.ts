@@ -1,27 +1,26 @@
-import { Controller, Get, Post, Body, Query, UseGuards, Request } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth-user';
+import { ResourceQueryDto } from '../common/query.dto';
 import { PayrollService } from './payroll.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { GeneratePayrollDto } from './dto/payroll.dto';
 
-@UseGuards(JwtAuthGuard)
 @Controller('payroll')
+@Roles('COMPANY_ADMIN', 'HR_ADMIN', 'FINANCE_ADMIN')
 export class PayrollController {
-  constructor(private readonly payrollService: PayrollService) {}
-
+  constructor(private readonly payroll: PayrollService) {}
   @Get()
-  findAll(@Query('tenantId') tenantId: string) {
-    return this.payrollService.findAll(tenantId);
+  findAll(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.payroll.findAll(user, query);
   }
-
   @Get('my-payslips')
-  findMyPayslips(@Request() req: any) {
-    const targetId = req.user.userId || req.user.sub || req.user.id;
-    // Asumsi: di production kamu ambil employeeId yang berelasi dengan userId ini
-    // Untuk MVP, kita langsung kirim ke service
-    return this.payrollService.findMyPayslips(targetId); 
+  @Roles('COMPANY_ADMIN', 'HR_ADMIN', 'FINANCE_ADMIN', 'MANAGER', 'EMPLOYEE')
+  own(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.payroll.findAll(user, query, true);
   }
-
   @Post('generate')
-  generateMonthly(@Body() body: { tenantId: string; period: string }) {
-    return this.payrollService.generateMonthly(body.tenantId, body.period);
+  @Roles('COMPANY_ADMIN', 'HR_ADMIN')
+  generate(@CurrentUser() user: AuthUser, @Body() body: GeneratePayrollDto) {
+    return this.payroll.generateMonthly(user, body);
   }
 }

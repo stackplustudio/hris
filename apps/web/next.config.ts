@@ -1,7 +1,9 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    const target = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+    return [{ source: '/api/:path*', destination: target.replace(/\/$/, '') + '/:path*' }];
+  },
 };
-
 export default nextConfig;

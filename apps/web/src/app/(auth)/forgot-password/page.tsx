@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useClientReady } from "@/hooks/useClientReady";
 import Link from "next/link";
 import Image from "next/image";
 import axios from "axios";
@@ -10,11 +11,12 @@ import { CircleCheck, Eye, EyeOff } from "lucide-react";
 
 export default function ForgotPasswordPage() {
   const [form, setForm] = useState({
-    email: "",
+    resetToken: "",
     newPassword: "",
     confirmPassword: "",
   });
   const [isLoading, setIsLoading] = useState(false);
+  const ready = useClientReady();
   const [step, setStep] = useState<"form" | "success">("form");
   const [visiblePasswords, setVisiblePasswords] = useState({
     newPassword: false,
@@ -43,7 +45,7 @@ export default function ForgotPasswordPage() {
 
     try {
       await api.patch("/auth/reset-password", {
-        email: form.email,
+        token: form.resetToken,
         newPassword: form.newPassword,
       });
 
@@ -62,7 +64,6 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="hris-auth min-h-screen w-full flex bg-brand-background font-sans overflow-hidden">
-      {/* SISI KIRI: Branding */}
       <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-14 bg-brand-primary text-white relative">
         <div className="relative z-10">
           <Link
@@ -71,66 +72,69 @@ export default function ForgotPasswordPage() {
             className="inline-block rounded-md focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
           >
             <Image
-              src="/logo.png"
+              src="/logo-white.png"
               alt="StackPlus Studio"
               width={160}
               height={80}
-              className="object-contain filter brightness-0 invert"
+              className="object-contain"
               priority
             />
           </Link>
         </div>
 
         <div className="relative z-10 space-y-6 max-w-lg">
-          <h1 className="text-4xl font-bold tracking-tight leading-tight">
-            Reset Password Akun Anda
-          </h1>
-          <p className="text-white/85 text-base leading-relaxed">
-            Masukkan email terdaftar dan kata sandi baru. Fitur ini tersedia untuk
-            semua pengguna terdaftar di StackPlus HRIS.
+          <p className="text-4xl font-bold tracking-tight leading-tight">
+            Pulihkan akses akun Anda
+          </p>
+          <p className="text-white text-base leading-relaxed">
+            Gunakan kode pemulihan sekali pakai dari admin perusahaan untuk
+            membuat password baru.
           </p>
           <div className="p-4 bg-white/10 border border-white/20 rounded-xl">
-            <p className="text-sm text-white/90">
-              <span className="font-semibold">Catatan:</span> Jika Anda lupa email yang terdaftar,
-              silakan hubungi Admin HR perusahaan atau tim support StackPlus.
+            <p className="text-sm text-white">
+              Kode berlaku selama 15 menit. Hubungi admin perusahaan jika Anda
+              belum menerima kode atau kode sudah kedaluwarsa.
             </p>
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-white/70">
+        <div className="relative z-10 text-xs text-white">
           © 2026 StackPlus Studio. Hak cipta dilindungi undang-undang.
         </div>
       </div>
 
-      {/* SISI KANAN: Form Reset Password */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-brand-background">
         <div className="w-full max-w-md bg-brand-surface p-8 sm:p-10 rounded-2xl border border-brand-line shadow-xs space-y-7">
           {step === "form" ? (
             <>
               <div className="space-y-1.5">
-                <h2 className="text-2xl font-bold text-brand-ink-dark tracking-tight">
-                  Reset Password
-                </h2>
+                <h1 className="text-2xl font-bold text-brand-ink-dark tracking-tight">
+                  Pulihkan password
+                </h1>
                 <p className="text-brand-ink-muted text-sm">
-                  Masukkan email terdaftar dan password baru Anda.
+                  Masukkan kode pemulihan dari admin dan password baru Anda.
                 </p>
               </div>
 
               <form onSubmit={handleReset} className="space-y-4">
+            <fieldset disabled={!ready || isLoading} className="min-w-0 space-y-4">
                 <div className="space-y-1.5">
                   <label
-                    htmlFor="reset-email"
+                    htmlFor="reset-token"
                     className="text-xs font-medium text-brand-ink"
                   >
-                    Email terdaftar
+                    Kode pemulihan
                   </label>
                   <input
-                    id="reset-email"
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    placeholder="email@perusahaan.com"
-                    value={form.email}
+                    id="reset-token"
+                    type="text"
+                    name="resetToken"
+                    autoComplete="one-time-code"
+                    minLength={64}
+                    maxLength={64}
+                    pattern="[a-f0-9]{64}"
+                    placeholder="Kode dari admin perusahaan"
+                    value={form.resetToken}
                     onChange={handleChange}
                     required
                     className="w-full bg-brand-surface border border-brand-line-strong text-brand-ink-dark px-3.5 py-2.5 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 transition-colors duration-150 ease-standard"
@@ -256,7 +260,8 @@ export default function ForgotPasswordPage() {
                 >
                   {isLoading ? "Memproses…" : "Perbarui password"}
                 </button>
-              </form>
+              </fieldset>
+          </form>
 
               <p className="text-center text-sm text-brand-ink-muted">
                 Ingat password Anda?{" "}
@@ -269,7 +274,6 @@ export default function ForgotPasswordPage() {
               </p>
             </>
           ) : (
-            /* Success State */
             <div className="text-center space-y-5 py-4">
               <CircleCheck
                 aria-hidden="true"
@@ -277,9 +281,9 @@ export default function ForgotPasswordPage() {
                 size={44}
               />
               <div className="space-y-1.5">
-                <h2 className="text-xl font-bold text-brand-ink-dark">
-                  Password Diperbarui
-                </h2>
+                <h1 className="text-xl font-bold text-brand-ink-dark">
+                  Password diperbarui
+                </h1>
                 <p className="text-brand-ink-muted text-sm">
                   Password Anda berhasil diperbarui. Silakan login kembali dengan
                   password baru.

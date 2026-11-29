@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios';
+import { getAllPages } from '@/lib/axios';
+import { formatRupiah } from '@/lib/money';
 import { useAuth } from '@/hooks/useAuth';
 
 interface PayslipItem {
   id: string;
   period: string;
-  basicSalary: number;
-  allowance: number;
-  deduction: number;
-  netSalary: number;
+  basicSalary: string | number;
+  allowance: string | number;
+  deduction: string | number;
+  netSalary: string | number;
   status: string;
   employee?: {
     fullName: string;
@@ -26,18 +27,14 @@ export default function EmployeePayslipsPage() {
   useEffect(() => {
     const fetchMyPayslips = async () => {
       try {
-        const res = await api.get('/payroll/my-payslips');
-        setPayslips(res.data);
+        const rows = await getAllPages<PayslipItem>('/payroll/my-payslips');
+        setPayslips(rows);
       } catch {
         // Gagal memuat data
       }
     };
     if (!loading) fetchMyPayslips();
   }, [loading]);
-
-  const formatRupiah = (angka: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
-  };
 
   const handlePrintSlip = () => {
     window.print();

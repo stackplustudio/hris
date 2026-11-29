@@ -6,11 +6,43 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:cov": "turbo run test:cov",
+    "test:e2e": "pnpm --filter api test:e2e",
+    "test:database-safety": "pnpm --filter @cahyodev/database build && node --test scripts/database.test.cjs",
+    "test:browser": "pnpm --filter web test:e2e",
+    "test:security": "pnpm --filter api test:security",
     "db:generate": "turbo run db:generate",
-    "db:push": "turbo run db:push"
+    "db:push": "turbo run db:push",
+    "db:migrate": "pnpm --filter @cahyodev/database build && node scripts/database.cjs migrate",
+    "db:migrate:test": "pnpm --filter @cahyodev/database build && node scripts/database.cjs migrate:test",
+    "db:check": "pnpm --filter @cahyodev/database build && node scripts/database.cjs check",
+    "db:check:test": "pnpm --filter @cahyodev/database build && node scripts/database.cjs check:test",
+    "db:validate": "pnpm --filter @cahyodev/database build && node scripts/database.cjs validate"
   },
   "devDependencies": {
     "turbo": "^2.x.x"
   },
-  "packageManager": "pnpm@9.0.0"
+  "packageManager": "pnpm@9.0.0",
+  "pnpm": {
+    "overrides": {
+      "nanoid@>=3.0.0 <3.3.18": "3.3.18",
+      "multer@>=2.0.0 <2.5.0": "2.5.0",
+      "source-map-js@>=1.0.0 <1.2.2": "1.2.2",
+      "proxy-addr@>=2.0.0 <2.0.8": "2.0.8",
+      "body-parser@>=2.0.0 <2.4.0": "2.4.0",
+      "browserslist": "4.29.6",
+      "fast-uri@>=3.0.0 <3.1.7": "3.1.7",
+      "brace-expansion@>=1.0.0 <1.1.20": "1.1.20",
+      "brace-expansion@>=2.0.0 <2.1.6": "2.1.6",
+      "brace-expansion@>=5.0.0 <5.0.11": "5.0.11",
+      "ip-address@>=10.0.0 <10.3.1": "10.3.1",
+      "js-yaml@>=3.0.0 <3.15.2": "3.15.2",
+      "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
+      "handlebars@>=4.0.0 <4.7.10": "4.7.10",
+      "zod@>=4.0.0 <4.6.6": "4.6.6",
+      "systeminformation@>=5.0.0 <5.33.16": "5.33.16"
+    }
+  }
 }

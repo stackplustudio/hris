@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useClientReady } from "@/hooks/useClientReady";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import Cookies from "js-cookie";
+import type { LoginResponse } from "@cahyodev/database";
 import axios from "axios";
 import { api } from "@/lib/axios";
+import { clearLegacySession, sessionDestination } from "@/lib/session";
 import { toast } from "react-hot-toast";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -15,6 +17,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const ready = useClientReady();
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -22,43 +25,15 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const res = await api.post("/auth/login", { email, password });
-
-      if (res.data.access_token) {
-        const token = res.data.access_token;
-
-        Cookies.set("token", token, { expires: 1 });
-        localStorage.setItem("token", token);
-
-        const base64Url = token.split(".")[1];
-        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-        const jsonPayload = decodeURIComponent(
-          window
-            .atob(base64)
-            .split("")
-            .map(function (c) {
-              return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
-            })
-            .join(""),
-        );
-
-        const decodedToken = JSON.parse(jsonPayload);
-
-        toast.success("Berhasil masuk. Mengalihkan…");
-
-        if (
-          decodedToken.role === "SUPER_ADMIN" ||
-          decodedToken.role === "COMPANY_ADMIN"
-        ) {
-          router.push("/admin");
-        } else {
-          router.push("/employee");
-        }
-      }
+      const res = await api.post<LoginResponse>("/auth/login", { email, password });
+      clearLegacySession();
+      toast.success("Berhasil masuk.");
+      router.replace(res.data.user.mustChangePassword ? "/change-password" : sessionDestination(res.data.user.role));
+      router.refresh();
     } catch (error: unknown) {
-      let message = "Email atau password salah.";
+      let message = "Email atau password tidak sesuai. Periksa kembali isian Anda.";
       if (axios.isAxiosError(error) && error.response?.data?.message) {
-        message = error.response.data.message;
+        if (error.response.status !== 401) message = error.response.data.message;
       }
       toast.error(message);
     } finally {
@@ -68,7 +43,6 @@ export default function LoginPage() {
 
   return (
     <main className="hris-auth min-h-screen w-full flex bg-brand-background font-sans overflow-hidden">
-      {/* SISI KIRI: Branding */}
       <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-14 bg-brand-primary text-white relative">
         <div className="relative z-10">
           <Link
@@ -77,22 +51,21 @@ export default function LoginPage() {
             className="inline-block rounded-md focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
           >
             <Image
-              src="/logo.png"
+              src="/logo-white.png"
               alt="StackPlus Studio"
               width={160}
               height={80}
-              className="object-contain filter brightness-0 invert cursor-pointer"
+              className="object-contain cursor-pointer"
               priority
             />
           </Link>
         </div>
 
-        {/* Sambutan */}
         <div className="relative z-10 space-y-5 max-w-lg">
-          <h1 className="text-4xl font-bold tracking-tight leading-tight">
+          <p className="text-4xl font-bold tracking-tight leading-tight">
             Kelola tim dengan lebih mudah.
-          </h1>
-          <p className="text-white/85 text-base leading-relaxed">
+          </p>
+          <p className="text-white text-base leading-relaxed">
             Satu ruang kerja untuk mengelola karyawan, kehadiran, penggajian,
             dan kebutuhan HR perusahaan Anda.
           </p>
@@ -103,24 +76,24 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-white/70">
+        <div className="relative z-10 text-xs text-white">
           © 2026 StackPlus Studio. Hak cipta dilindungi undang-undang.
         </div>
       </div>
 
-      {/* SISI KANAN: Form Login */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-brand-background relative">
         <div className="w-full max-w-md bg-brand-surface p-8 sm:p-10 rounded-2xl border border-brand-line shadow-xs space-y-7">
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-bold text-brand-ink-dark tracking-tight">
-              Selamat datang kembali
-            </h2>
+            <h1 className="text-2xl font-bold text-brand-ink-dark tracking-tight">
+              Masuk ke StackPlus HRIS
+            </h1>
             <p className="text-brand-ink-muted text-sm">
-              Silakan masukkan kredensial akun Anda.
+              Gunakan email dan password dari admin perusahaan Anda.
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
+            <fieldset disabled={!ready || isLoading} className="min-w-0 space-y-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="login-email"
@@ -150,7 +123,7 @@ export default function LoginPage() {
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-medium text-brand-primary hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2"
+                  className="inline-flex min-h-11 items-center text-xs font-medium text-brand-primary hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2"
                 >
                   Lupa password?
                 </Link>
@@ -192,6 +165,7 @@ export default function LoginPage() {
             >
               {isLoading ? "Memproses…" : "Masuk"}
             </button>
+          </fieldset>
           </form>
 
           <div className="relative flex py-1 items-center">

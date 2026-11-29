@@ -1,36 +1,41 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { Roles } from '../auth/decorators';
+import { IdParamDto, PageQueryDto } from '../common/query.dto';
 import { TenantsService } from './tenants.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'; // Sesuaikan letak import jika berbeda
 
-@UseGuards(JwtAuthGuard) // Wajib: Proteksi semua route di controller ini
 @Controller('tenants')
+@Roles('SUPER_ADMIN')
 export class TenantsController {
-  constructor(private readonly tenantsService: TenantsService) {}
-
+  constructor(private readonly tenants: TenantsService) {}
   @Post()
-  create(@Body() createTenantDto: CreateTenantDto) {
-    return this.tenantsService.create(createTenantDto);
+  create(@Body() body: CreateTenantDto) {
+    return this.tenants.create(body);
   }
-
   @Get()
-  findAll() {
-    return this.tenantsService.findAll();
+  findAll(@Query() query: PageQueryDto) {
+    return this.tenants.findAll(query);
   }
-
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.tenantsService.findOne(id);
+  findOne(@Param() params: IdParamDto) {
+    return this.tenants.findOne(params.id);
   }
-
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
-    return this.tenantsService.update(id, updateTenantDto);
+  update(@Param() params: IdParamDto, @Body() body: UpdateTenantDto) {
+    return this.tenants.update(params.id, body);
   }
-
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.tenantsService.remove(id);
+  remove(@Param() params: IdParamDto) {
+    return this.tenants.remove(params.id);
   }
 }

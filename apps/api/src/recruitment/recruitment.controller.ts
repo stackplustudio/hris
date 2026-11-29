@@ -1,24 +1,36 @@
-import { Controller, Get, Post, Body, Query, UseGuards, Patch, Param } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth-user';
+import { IdParamDto, ResourceQueryDto } from '../common/query.dto';
 import { RecruitmentService } from './recruitment.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateCandidateDto, UpdateStageDto } from './dto/recruitment.dto';
 
-@UseGuards(JwtAuthGuard)
 @Controller('recruitment')
+@Roles('COMPANY_ADMIN', 'HR_ADMIN')
 export class RecruitmentController {
-  constructor(private readonly recruitmentService: RecruitmentService) {}
-
+  constructor(private readonly recruitment: RecruitmentService) {}
   @Get()
-  findAll(@Query('tenantId') tenantId: string) {
-    return this.recruitmentService.findAll(tenantId);
+  findAll(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.recruitment.findAll(user, query);
   }
-
   @Post()
-  createCandidate(@Body() body: any) {
-    return this.recruitmentService.createCandidate(body);
+  create(@CurrentUser() user: AuthUser, @Body() body: CreateCandidateDto) {
+    return this.recruitment.createCandidate(user, body);
   }
-
   @Patch(':id/stage')
-  updateStage(@Param('id') id: string, @Body('stage') stage: string) {
-    return this.recruitmentService.updateStage(id, stage);
+  stage(
+    @CurrentUser() user: AuthUser,
+    @Param() params: IdParamDto,
+    @Body() body: UpdateStageDto,
+  ) {
+    return this.recruitment.updateStage(user, params.id, body.stage);
   }
 }

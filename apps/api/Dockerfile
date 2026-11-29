@@ -1,34 +1,25 @@
-# Base image
-FROM node:18-alpine AS builder
-
+FROM node:24-alpine AS builder
+RUN apk add --no-cache openssl libc6-compat && npm install -g pnpm@9.0.0
 WORKDIR /app
-
-# Copy pnpm workspace config
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY apps/api/package.json ./apps/api/
+COPY apps/api/package.json apps/api/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY packages/database/package.json packages/database/package.json
+RUN pnpm install --frozen-lockfile --filter api...
+COPY packages/database packages/database
+COPY apps/api apps/api
+RUN DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/hris_test DIRECT_URL=postgresql://postgres:postgres@127.0.0.1:5433/hris_test pnpm --filter @cahyodev/database build
+RUN pnpm --filter api build
 
-# Install pnpm
-RUN npm install -g pnpm
-
-# Install dependencies
-RUN pnpm install --frozen-lockfile
-
-# Copy source code
-COPY apps/api ./apps/api
-COPY packages ./packages
-
-# Generate Prisma Client & Build NestJS
-WORKDIR /app/apps/api
-RUN pnpm prisma generate
-RUN pnpm build
-
-# Production image
-FROM node:18-alpine
-
+FROM node:24-alpine AS runtime
+RUN apk add --no-cache openssl libc6-compat
+ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=builder /app/apps/api/dist ./dist
-COPY --from=builder /app/apps/api/node_modules ./node_modules
-COPY --from=builder /app/apps/api/package.json ./
-
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/packages/database ./packages/database
+COPY --from=builder --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=node:node /app/apps/api/package.json ./apps/api/package.json
+USER node
 EXPOSE 3001
-CMD ["node", "dist/main"]
+CMD ["node", "apps/api/dist/main.js"]

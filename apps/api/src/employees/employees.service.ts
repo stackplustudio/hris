@@ -1,167 +1,234 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateEmployeeDto } from './dto/create-employee.dto';
-import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@cahyodev/database';
 import * as bcrypt from 'bcryptjs';
+import { PrismaService } from '../prisma/prisma.service';
+import { AccessService } from '../common/access.service';
+import { pageArgs, pageMeta, ResourceQueryDto } from '../common/query.dto';
+import type { AuthUser } from '../auth/auth-user';
+import type { CreateEmployeeDto } from './dto/create-employee.dto';
+import type { UpdateEmployeeDto } from './dto/update-employee.dto';
+
+export const EMPLOYEE_SELECT = {
+  id: true,
+  tenantId: true,
+  userId: true,
+  fullName: true,
+  position: true,
+  joinDate: true,
+  employmentStatus: true,
+  departmentId: true,
+  managerId: true,
+  createdAt: true,
+  updatedAt: true,
+  department: { select: { id: true, name: true } },
+  manager: { select: { id: true, fullName: true } },
+  user: { select: { email: true, role: true } },
+} satisfies Prisma.EmployeeSelect;
 
 @Injectable()
 export class EmployeesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+  ) {}
 
-  async create(createEmployeeDto: CreateEmployeeDto) {
-    try {
-      const hashedPassword = await bcrypt.hash(createEmployeeDto.password || 'Stackplus123!', 10);
-
-      return await this.prisma.$transaction(async (tx: any) => {
-        // 1. Buat Akun Log-in (User)
-        const newUser = await tx.user.create({
-          data: {
-            email: createEmployeeDto.email,
-            password: hashedPassword,
-            role: 'EMPLOYEE',
-            tenantId: createEmployeeDto.tenantId,
-          },
-        });
-
-        // 2. Buat Profil Karyawan (Employee)
-        const employee = await tx.employee.create({
-          data: {
-            fullName: createEmployeeDto.fullName,
-            position: createEmployeeDto.position,
-            employmentStatus: createEmployeeDto.employmentStatus || 'ACTIVE',
-            tenantId: createEmployeeDto.tenantId,
-            departmentId: createEmployeeDto.departmentId || null,
-            managerId: createEmployeeDto.managerId || null,
-            joinDate: createEmployeeDto.joinDate ? new Date(createEmployeeDto.joinDate) : new Date(),
-            userId: newUser.id,
-          },
-        });
-
-        // 3. Inisialisasi Saldo Cuti Tahunan Otomatis (LEV-03)
-        await tx.leaveBalance.create({
-          data: {
-            tenantId: createEmployeeDto.tenantId,
-            employeeId: employee.id,
-            leaveType: 'Cuti Tahunan',
-            balance: 12,
-            year: new Date().getFullYear(),
-          },
-        });
-
-        // 4. Catat Log Audit (AUTH-07)
-        try {
-          await tx.auditLog.create({
-            data: {
-              tenantId: createEmployeeDto.tenantId,
-              actorId: 'Admin HR',
-              action: 'TAMBAH_KARYAWAN',
-              entity: `Employee: ${createEmployeeDto.fullName} (${createEmployeeDto.position})`,
-            },
-          });
-        } catch (e) {}
-
-        return employee;
-      });
-    } catch (error: any) {
-      throw new InternalServerErrorException('Gagal membuat karyawan: ' + error.message);
-    }
+  private async checkRelations(
+    user: AuthUser,
+    input: { departmentId?: string; managerId?: string },
+  ) {
+    const tenantId = this.access.tenant(user);
+    if (
+      input.departmentId &&
+      !(await this.prisma.department.findFirst({
+        where: { id: input.departmentId, tenantId },
+        select: { id: true },
+      }))
+    )
+      throw new NotFoundException('Departemen tidak ditemukan.');
+    if (input.managerId) await this.access.employee(user, input.managerId);
   }
 
-  // EMP-06: Bulk Create Karyawan dari CSV/Excel
-  async createBulk(tenantId: string, employees: CreateEmployeeDto[]) {
-    const results = [];
-    for (const emp of employees) {
-      try {
-        const created = await this.create({ ...emp, tenantId });
-        results.push({ success: true, name: emp.fullName, data: created });
-      } catch (err: any) {
-        results.push({ success: false, name: emp.fullName, error: err.message });
-      }
-    }
-
-    try {
-      await this.prisma.auditLog.create({
+  async create(user: AuthUser, input: CreateEmployeeDto) {
+    this.access.assertHr(user);
+    const tenantId = this.access.tenant(user, input.tenantId);
+    await this.checkRelations(user, input);
+    const password = await bcrypt.hash(input.password, 10);
+    return this.prisma.$transaction(async (tx) => {
+      const account = await tx.user.create({
+        data: {
+          email: input.email,
+          password,
+          role: 'EMPLOYEE',
+          tenantId,
+          mustChangePassword: true,
+        },
+        select: { id: true },
+      });
+      const employee = await tx.employee.create({
+        data: {
+          fullName: input.fullName,
+          position: input.position,
+          employmentStatus: input.employmentStatus ?? 'ACTIVE',
+          tenantId,
+          userId: account.id,
+          departmentId: input.departmentId,
+          managerId: input.managerId,
+          joinDate: input.joinDate ? new Date(input.joinDate) : new Date(),
+        },
+        select: EMPLOYEE_SELECT,
+      });
+      await tx.leaveBalance.create({
         data: {
           tenantId,
-          actorId: 'Admin HR',
-          action: 'IMPORT_KARYAWAN_MASSAL',
-          entity: `Import Massal: ${results.filter(r => r.success).length}/${employees.length} karyawan berhasil diimpor`,
+          employeeId: employee.id,
+          leaveType: 'Cuti Tahunan',
+          balance: 12,
+          year: new Date().getUTCFullYear(),
         },
+        select: { id: true },
       });
-    } catch (e) {}
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorId: user.userId,
+          action: 'CREATE_EMPLOYEE',
+          entity: employee.id,
+        },
+        select: { id: true },
+      });
+      return employee;
+    });
+  }
 
+  async createBulk(
+    user: AuthUser,
+    requestedTenant: string | undefined,
+    employees: CreateEmployeeDto[],
+  ) {
+    this.access.tenant(user, requestedTenant);
+    const results: {
+      success: boolean;
+      name: string;
+      data?: unknown;
+      error?: string;
+    }[] = [];
+    for (const employee of employees) {
+      try {
+        results.push({
+          success: true,
+          name: employee.fullName,
+          data: await this.create(user, employee),
+        });
+      } catch {
+        results.push({
+          success: false,
+          name: employee.fullName,
+          error: 'Karyawan gagal disimpan. Periksa email dan data terkait.',
+        });
+      }
+    }
     return results;
   }
 
-  async findAllByTenant(tenantId: string) {
-    return this.prisma.employee.findMany({
-      where: { tenantId },
-      include: {
-        department: true,
-        user: { select: { email: true, role: true } }, 
-      },
-      orderBy: { fullName: 'asc' },
-    });
+  async findAll(user: AuthUser, query: ResourceQueryDto) {
+    this.access.tenant(user, query.tenantId);
+    const where = this.access.employeeScope(user, query.employeeId);
+    const [data, total] = await Promise.all([
+      this.prisma.employee.findMany({
+        where,
+        select: EMPLOYEE_SELECT,
+        ...pageArgs(query),
+        orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+      }),
+      this.prisma.employee.count({ where }),
+    ]);
+    return { data, meta: pageMeta(total, query) };
   }
 
-  async findOne(id: string) {
-    return this.prisma.employee.findUnique({
-      where: { id },
-      include: { department: true, manager: true, user: { select: { email: true } } },
+  async findOne(user: AuthUser, id: string) {
+    const employee = await this.prisma.employee.findFirst({
+      where: this.access.employeeScope(user, id),
+      select: EMPLOYEE_SELECT,
     });
+    if (!employee)
+      throw new NotFoundException('Data karyawan tidak ditemukan.');
+    return employee;
   }
 
-  async update(id: string, updateEmployeeDto: UpdateEmployeeDto) {
-    const dataToUpdate: any = { ...updateEmployeeDto };
-    if (updateEmployeeDto.joinDate) {
-      dataToUpdate.joinDate = new Date(updateEmployeeDto.joinDate);
-    }
-
-    const updated = await this.prisma.employee.update({
-      where: { id },
-      data: dataToUpdate,
-    });
-
-    try {
-      await this.prisma.auditLog.create({
+  async update(user: AuthUser, id: string, input: UpdateEmployeeDto) {
+    this.access.assertHr(user);
+    const tenantId = this.access.tenant(user);
+    await this.access.employee(user, id);
+    await this.checkRelations(user, input);
+    return this.prisma.$transaction(async (tx) => {
+      const employee = await tx.employee.update({
+        where: { id, tenantId, deletedAt: null },
         data: {
-          tenantId: updated.tenantId,
-          actorId: 'Admin HR',
-          action: 'UPDATE_KARYAWAN',
-          entity: `Employee: ${updated.fullName}`,
+          ...input,
+          joinDate: input.joinDate ? new Date(input.joinDate) : undefined,
         },
+        select: EMPLOYEE_SELECT,
       });
-    } catch (e) {}
-
-    return updated;
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorId: user.userId,
+          action: 'UPDATE_EMPLOYEE',
+          entity: id,
+        },
+        select: { id: true },
+      });
+      return employee;
+    });
   }
 
-  async remove(id: string) {
-    const emp = await this.prisma.employee.findUnique({ where: { id } });
-    if (!emp) return null;
-
-    // Hapus User terkait (relasi onDelete Cascade di Employee -> User jika dihapus)
-    const deleted = await this.prisma.employee.delete({
-      where: { id },
-    });
-
-    if (emp.userId) {
-      try {
-        await this.prisma.user.delete({ where: { id: emp.userId } });
-      } catch (e) {}
-    }
-
-    try {
-      await this.prisma.auditLog.create({
-        data: {
-          tenantId: emp.tenantId,
-          actorId: 'Admin HR',
-          action: 'HAPUS_KARYAWAN',
-          entity: `Employee: ${emp.fullName}`,
-        },
+  async remove(user: AuthUser, id: string) {
+    this.access.assertHr(user);
+    const tenantId = this.access.tenant(user);
+    const employee = await this.access.employee(user, id);
+    const now = new Date();
+    return this.prisma.$transaction(async (tx) => {
+      const account = await tx.user.findFirst({
+        where: { id: employee.userId, tenantId },
+        select: { role: true },
       });
-    } catch (e) {}
-
-    return deleted;
+      if (
+        employee.userId === user.userId ||
+        account?.role === 'COMPANY_ADMIN' ||
+        account?.role === 'SUPER_ADMIN'
+      ) {
+        throw new ForbiddenException(
+          'Akun sendiri dan pemilik perusahaan tidak dapat diarsipkan dari direktori karyawan.',
+        );
+      }
+      const result = await tx.employee.update({
+        where: { id, tenantId, deletedAt: null },
+        data: { deletedAt: now, employmentStatus: 'RESIGNED' },
+        select: { id: true },
+      });
+      await tx.user.update({
+        where: { id: employee.userId, tenantId },
+        data: { status: false, deletedAt: now },
+        select: { id: true },
+      });
+      await tx.authSession.updateMany({
+        where: { userId: employee.userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorId: user.userId,
+          action: 'ARCHIVE_EMPLOYEE',
+          entity: id,
+        },
+        select: { id: true },
+      });
+      return result;
+    });
   }
 }

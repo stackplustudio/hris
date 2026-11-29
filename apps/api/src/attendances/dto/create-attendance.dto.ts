@@ -1,38 +1,33 @@
-import { IsString, IsNotEmpty, IsDateString, IsOptional, IsEnum } from 'class-validator';
-
-// Samakan dengan enum di schema.prisma
-enum AttendanceStatus {
-  PRESENT = 'PRESENT',
-  LATE = 'LATE',
-  ABSENT = 'ABSENT',
-}
+import { AttendanceStatus } from '@cahyodev/database';
+import {
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateAttendanceDto {
-  @IsString()
-  @IsNotEmpty()
-  tenantId: string;
-
-  @IsString()
-  @IsNotEmpty()
-  employeeId: string;
-
-  @IsDateString()
-  @IsNotEmpty()
-  date: string; // Format: YYYY-MM-DD
-
-  @IsDateString()
   @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
+  @IsDateString()
+  date!: string;
+  @IsOptional()
+  @IsDateString()
   checkIn?: string;
-
+  @IsOptional()
   @IsDateString()
-  @IsOptional()
   checkOut?: string;
-
-  @IsEnum(AttendanceStatus)
-  @IsNotEmpty()
-  status: AttendanceStatus;
-
-  @IsString()
   @IsOptional()
+  @IsEnum(AttendanceStatus)
+  status?: AttendanceStatus;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
   location?: string;
 }

@@ -1,153 +1,171 @@
-# 🚀 Stack Plus Studio - Core Engine V1.0
+# StackPlus HRIS
 
-Boilerplate Fullstack Web Development kelas produksi yang dirancang khusus untuk mempercepat inisiasi proyek klien. Dibangun dengan arsitektur Monorepo (Turborepo), memisahkan Frontend (Next.js) dan Backend (NestJS) dalam satu *repository* yang terintegrasi, aman, dan siap *deploy*.
+HRIS multi-tenant StackPlus dengan frontend Next.js, API NestJS, dan database Neon PostgreSQL. Repository ini memuat fondasi autentikasi, pembatasan akses, kontrak API, dan pengujian untuk pengembangan modul HRIS berikutnya.
 
----
+**Status: modul 0 masih dalam verifikasi.** Build dan pengujian berbasis mock sudah lulus. Migrasi PostgreSQL nyata, schema reconciliation, dan integration test dedicated Neon belum lulus. Gunakan [laporan verifikasi](./NEON-VERIFICATION.md) sebagai catatan status, bukan asumsi bahwa proyek sudah siap dirilis.
 
-## 🛠️ Tech Stack Utama
+## Stack
 
-**Arsitektur & Tooling**
-- **Monorepo:** Turborepo
-- **Package Manager:** pnpm
+| Bagian | Teknologi |
+|---|---|
+| Runtime dan package manager | Node.js 24, pnpm 9.0.0 |
+| Workspace | pnpm workspaces, Turborepo |
+| Frontend | Next.js 16, React 19, Tailwind CSS 4 |
+| Backend | NestJS 11, TypeScript strict |
+| Database | Neon PostgreSQL, Prisma 5.22 |
+| Pengujian | Jest, Supertest, Node test runner, Playwright |
+| CI dan security | GitHub Actions, pnpm audit, Gitleaks, Trivy |
 
-**Frontend (`apps/web`)**
-- **Framework:** Next.js 16 (App Router)
-- **Styling:** Tailwind CSS & Shadcn UI / UI Components
-- **State & HTTP:** React Hooks, Axios (dengan Interceptor)
-- **Feedback UI:** React Hot Toast
+PostgreSQL Server lokal dan Docker tidak diperlukan untuk development atau quality gate utama. Docker tersedia sebagai opsi.
 
-**Backend (`apps/api`)**
-- **Framework:** NestJS
-- **Database ORM:** Prisma
-- **Security:** JWT (JSON Web Token), bcryptjs
-- **Infrastruktur:** Dockerfile ready
+## Struktur proyek
 
----
+| Lokasi | Isi |
+|---|---|
+| [apps/web](./apps/web/) | Frontend App Router, komponen, halaman auth, dan workspace HRIS |
+| [apps/api](./apps/api/) | API, guard, DTO, service, dan integration test |
+| [packages/database](./packages/database/) | Prisma schema aktif, riwayat migrasi, kontrak bersama, dan pengaman database |
+| [scripts](./scripts/) | Runner migrasi/integration dan regression test environment |
+| [.github/workflows](./.github/workflows/) | Quality gate, security scan, dan validasi Docker opsional |
 
-## 📦 Struktur Direktori
+Schema aktif hanya [packages/database/prisma/schema.prisma](./packages/database/prisma/schema.prisma). Source logo yang dipakai aplikasi tersedia di [apps/web/public](./apps/web/public/).
 
-```text
-.
-├── apps
-│   ├── api                # Backend NestJS
-│   │   ├── prisma         # Skema database
-│   │   ├── src
-│   │   │   ├── auth       # Modul JWT & Middleware Guard
-│   │   │   ├── users      # Blueprint CRUD Modul (Standar)
-│   │   │   └── main.ts    # Entry point backend (Port 3001)
-│   │   └── Dockerfile     # Setup kontainer deployment
-│   │
-│   └── web                # Frontend Next.js
-│       ├── src
-│       │   ├── app        # App Router (Pages, Dashboard)
-│       │   ├── components # Komponen UI re-usable
-│       │   └── lib        # Konfigurasi eksternal (Axios)
-│       └── proxy.ts       # Middleware proteksi rute Next.js
-│
-├── packages               # Shared config (TS, ESLint, dll)
-├── pnpm-workspace.yaml    # Definisi workspace pnpm
-└── turbo.json             # Konfigurasi pipeline Turborepo
+Seluruh package berbagi [pnpm-lock.yaml root](./pnpm-lock.yaml). Jalankan instalasi dari root workspace; jangan membuat atau mengunggah lockfile terpisah di apps atau packages.
+
+## Persiapan
+
+Dari root repository:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm db:generate
+pnpm --filter @cahyodev/database build
 ```
 
----
+Isi environment aplikasi berdasarkan [.env.example](./.env.example). Simpan nilainya pada file .env root atau konfigurasi environment platform. Jangan memakai placeholder sebagai kredensial.
 
-## 🚦 Panduan Instalasi & Menjalankan Proyek
+| Variabel | Ketentuan |
+|---|---|
+| DATABASE_URL | Neon pooled, hostname -pooler, sslmode=require |
+| DIRECT_URL | Koneksi direct pada endpoint/database/role yang sama, tanpa -pooler |
+| JWT_SECRET, JWT_REFRESH_SECRET | Acak, berbeda, minimal 32 karakter; berbeda untuk setiap environment |
+| JWT_EXPIRES_IN, JWT_REFRESH_EXPIRES_IN | Access maksimal 15 menit, refresh lebih lama dan maksimal 30 hari |
+| FRONTEND_URL | Origin frontend persis; HTTPS wajib pada production |
+| NODE_ENV, PORT | development/test/production, port API default 3001 |
+| PROTECTED_DATABASE_TARGETS | Daftar endpoint direct aplikasi/production yang tidak boleh dipakai test |
+| DB_MIGRATION_TARGET | Target migrasi aplikasi yang sudah ditinjau; jangan diisi untuk melewati pemeriksaan |
 
-### 1. Persiapan Identitas & Kloning
+API membaca file root dan mempertahankan file environment API lama sebagai fallback. Variabel dari shell/platform selalu diutamakan.
 
-Gunakan repository ini sebagai template untuk memulai proyek baru. Pastikan Anda mengonfigurasi identitas Git lokal Anda dengan email dan nama profil Stack Plus Studio agar riwayat commit tetap rapi dan profesional untuk pengerjaan proyek klien.
+Untuk mengubah alamat proxy backend pada frontend, isi NEXT_PUBLIC_API_URL melalui environment web lokal atau platform web. Nilainya bersifat publik dan tidak boleh berisi secret. Frontend menggunakan /api pada origin yang sama; backend development default berada di localhost port 3001.
 
-```bash
-# Konfigurasi identitas repositori (dijalankan di dalam folder proyek)
-git config user.name "Stack Plus Studio"
-git config user.email "admin@stackplus.studio"
+## Database dan migrasi
+
+Pemeriksaan aplikasi yang hanya membaca status serta schema:
+
+```powershell
+pnpm db:validate
+pnpm db:check
 ```
 
-### 2. Instalasi Dependensi
+Exit code nonzero karena migrasi pending atau schema drift harus ditinjau. Jangan mengubahnya menjadi skip dan jangan mengganti migrasi dengan db push.
 
-Pastikan Anda menggunakan pnpm. Jalankan perintah ini di direktori root:
+**Database Neon existing belum boleh langsung dimigrasi berdasarkan README ini.** Pemeriksaan terakhir menemukan schema drift dan tiga migrasi belum tercatat diterapkan. Tinjau schema aktual, riwayat migrasi, backup, serta rencana baseline/reconciliation pada lingkungan terpisah terlebih dahulu.
 
-```bash
-pnpm install
+Setelah peninjauan target aplikasi dan backup selesai, isi DB_MIGRATION_TARGET dan jalankan:
+
+```powershell
+pnpm db:migrate
+pnpm db:check
 ```
 
-### 3. Konfigurasi Environment Variables
+Runner memakai Prisma migrate deploy melalui DIRECT_URL. Detail operasi, data lama, dan batas cakupan ada di [FOUNDATION.md](./FOUNDATION.md) dan [NEON-TESTING.md](./NEON-TESTING.md).
 
-Gunakan [`.env.example`](./.env.example) sebagai daftar lengkap variabel yang diperlukan.
-Salin nilai yang sesuai ke file berikut (jangan menyalin placeholder apa adanya):
+## Dedicated Neon test
 
-- `apps/api/.env`: konfigurasi API, termasuk `DATABASE_URL`, rahasia JWT, `PORT`,
-  `NODE_ENV`, dan `CORS_ORIGINS`.
-- `apps/web/.env.local`: `NEXT_PUBLIC_API_URL` untuk alamat API.
-- `packages/database/.env`: `DATABASE_URL` dan `DIRECT_URL` untuk perintah Prisma
-  yang dijalankan dari package database.
+Siapkan branch/project Neon test terpisah, database kosong atau schema-only, serta role test dengan hak terbatas. Jangan menyalin data production. Isi environment test berdasarkan [.env.test.example](./.env.test.example).
 
-Gunakan URL PostgreSQL untuk `DATABASE_URL` dan `DIRECT_URL`. Isi secret JWT
-dengan dua nilai acak yang berbeda; jangan gunakan nilai contoh pada production.
-Untuk deployment, atur variabel yang sama pada konfigurasi environment platform.
+Variabel wajib: TEST_DATABASE_URL, TEST_DIRECT_URL, dan TEST_DATABASE_TARGET. PROTECTED_DATABASE_TARGETS harus memuat endpoint aplikasi/production; runner juga menambahkan endpoint aplikasi aktif secara otomatis.
 
-### 4. Setup Database (Prisma)
+Guard menolak fallback ke URL aplikasi, endpoint yang tumpang tindih, nama database tanpa awalan/akhiran test, role tanpa identitas test, TLS yang tidak sesuai, dan role Neon dengan hak administratif. Identitas server diperiksa sebelum migrasi test atau penulisan fixture.
 
-Jalankan migrasi untuk men-sinkronkan skema Prisma dengan database Anda:
-
-```bash
-# Masuk ke direktori API atau gunakan filter pnpm
-pnpm --filter ./apps/api prisma generate
-pnpm --filter ./apps/api prisma db push
+```powershell
+pnpm db:migrate:test
+pnpm db:check:test
+pnpm test:e2e
 ```
 
-### 5. Menjalankan Development Server
+Ketiadaan environment test menghasilkan kegagalan eksplisit. Integration test ini tetap wajib sebelum modul 0 dinyatakan selesai.
 
-Jalankan Frontend dan Backend secara bersamaan dari root direktori menggunakan Turborepo:
+## Menjalankan development
 
-```bash
+Setelah konfigurasi dan migrasi database development telah diverifikasi:
+
+```powershell
 pnpm dev
 ```
 
-- **Frontend (Next.js):** http://localhost:3000
-- **Backend (NestJS API):** http://localhost:3001
+Frontend berjalan pada localhost port 3000, API pada port 3001. Endpoint GET /health memeriksa readiness database; kegagalan database menghasilkan HTTP 503.
 
----
+Tidak ada akun demo atau password bawaan. Skrip bootstrap admin yang tersedia masih dibatasi database lokal; jangan mengarahkannya ke Neon atau membuat kredensial tetap dalam source.
 
-## 🔐 Sistem Keamanan (Auth Flow)
+## Autentikasi dan akses
 
-Boilerplate ini sudah dilengkapi dengan alur autentikasi siap pakai:
+- Backend mengirim cookie access dan refresh sebagai HttpOnly, SameSite=Lax, serta Secure pada production. Frontend tidak menyimpan token sesi baru di localStorage atau membaca JWT dari respons login.
+- Refresh token dirotasi dan diikat ke sesi server. Logout, pergantian password, dan perubahan akses mencabut sesi sesuai alurnya.
+- Enam peran: SUPER_ADMIN, COMPANY_ADMIN, HR_ADMIN, FINANCE_ADMIN, MANAGER, dan EMPLOYEE.
+- Tenant dan peran diverifikasi pada server. SUPER_ADMIN tidak mendapat bypass untuk membaca data operasional tenant.
+- DTO, role guard, dan pemeriksaan kepemilikan melindungi endpoint existing. Pembatasan ini tidak berarti seluruh modul bisnis dalam PRD sudah selesai.
+- Generator payroll lama dinonaktifkan sampai sumber gaji dan mesin perhitungan modul payroll tersedia.
 
-1. **Login** — Frontend mengirim kredensial ke `/auth/login` (NestJS).
-2. **Token** — Backend memvalidasi dan mengembalikan JWT Token.
-3. **Cookies** — Frontend menyimpan token di dalam Cookies.
-4. **Interceptor** — Setiap request Axios berikutnya secara otomatis akan menyisipkan `Authorization: Bearer <token>` di Headers.
-5. **Proxy Guard** — `proxy.ts` di Next.js akan memblokir akses ke halaman `/dashboard/*` jika token tidak ditemukan, lalu melempar user kembali ke halaman login.
+## Quality gate tanpa Docker
 
----
-
-## 🚀 Panduan Deployment
-
-### Deployment Frontend (Next.js)
-
-Frontend sangat dioptimalkan untuk di-deploy ke Vercel.
-
-1. Hubungkan repository ke Vercel.
-2. Atur **Root Directory** ke `apps/web`.
-3. Masukkan `NEXT_PUBLIC_API_URL` di pengaturan Environment Variables Vercel (arahkan ke URL backend produksi).
-
-### Deployment Backend (NestJS / Docker)
-
-Backend siap di-deploy ke VPS (DigitalOcean, AWS, GCP, dll) menggunakan Docker.
-
-1. Masuk ke VPS Anda.
-2. Build image menggunakan Dockerfile yang tersedia di `apps/api/Dockerfile`:
-
-```bash
-docker build -t stackplus-api -f apps/api/Dockerfile .
+```powershell
+pnpm typecheck
+pnpm lint
+pnpm test:cov
+pnpm test:database-safety
+pnpm test:security
+pnpm db:migrate:test
+pnpm db:check:test
+pnpm test:e2e
+pnpm build
+pnpm --filter web exec playwright install chromium
+pnpm test:browser
+pnpm audit --prod --audit-level high
+pnpm audit --audit-level high
 ```
 
-3. Jalankan container:
+Threshold coverage tetap 70% untuk statements, branches, functions, dan lines. Unit/HTTP mock serta browser mock tidak menggantikan pengujian PostgreSQL nyata.
 
-```bash
-docker run -d -p 3001:3001 --env-file apps/api/.env stackplus-api
+Browser test memakai build frontend production pada port 3100. Pada Windows, Edge terpasang dapat dipakai melalui PLAYWRIGHT_EXECUTABLE_PATH sesuai [panduan testing](./NEON-TESTING.md). Screenshot dan laporan pengujian disimpan lokal dan diabaikan Git.
+
+## CI dan deployment
+
+[Quality gate](./.github/workflows/ci.yml) menjalankan pemeriksaan source dan browser, serta job database-integration wajib yang memakai GitHub environment hris-integration:
+
+- Secrets: TEST_DATABASE_URL dan TEST_DIRECT_URL.
+- Variables: TEST_DATABASE_TARGET dan PROTECTED_DATABASE_TARGETS.
+
+[Security workflow](./.github/workflows/security.yml) mempertahankan audit dependency, Gitleaks native, dan Trivy filesystem. [Docker workflow](./.github/workflows/docker-optional.yml) hanya dipicu manual dan bukan gate wajib untuk deployment tanpa Docker.
+
+Jika database-integration gagal, periksa konfigurasi environment GitHub terlebih dahulu. File environment lokal tidak diunggah dan tidak otomatis tersedia pada runner. Ikuti [langkah konfigurasi dan diagnosis CI](./NEON-TESTING.md#konfigurasi-github-actions). Job tetap gagal jika konfigurasi test belum lengkap; jangan mengisi URL production untuk meloloskannya.
+
+Gitleaks tetap memindai riwayat Git. [.gitleaksignore](./.gitleaksignore) hanya mengecualikan enam fingerprint historis badge CircleCI publik dari template NestJS yang sudah dicocokkan dengan upstream. Pengecualian ini tidak berlaku untuk key baru, commit baru, atau seluruh file README.
+
+API dapat dijalankan sebagai proses Node dari workspace yang sudah dibangun. Pasang environment production pada platform, jalankan migrasi yang sudah ditinjau, lalu gunakan pnpm --filter api start:prod. Frontend dapat memakai pnpm --filter web start. Build/validasi image tersedia melalui [Dockerfile API](./apps/api/Dockerfile) bila memilih deployment container.
+
+## Sebelum commit
+
+[.gitignore](./.gitignore) mengecualikan environment nyata, key/credential, dump, backup, aset desain mentah, hasil build/test, cache agent, dan draft PR lokal.
+
+Dokumen internal studio dan folder image asli tetap lokal. Aset runtime public, source, Prisma schema/migrations, workflow, template environment, serta root lockfile harus tetap masuk repository. Simpan salinan aman untuk referensi internal yang tidak disertakan Git.
+
+```powershell
+git status --short
+git diff --check
+git diff --cached --stat
+git diff --cached
 ```
 
----
-
-Developed with ❤️ by **Stack Plus Studio Core Team**.
+Aturan ignore tidak menghapus file yang sudah tracked atau menghapusnya dari histori. Bila kredensial pernah terunggah, cabut/rotasi kredensial tersebut; perubahan ignore saja tidak menyelesaikan kebocoran.

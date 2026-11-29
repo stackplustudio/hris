@@ -14,7 +14,8 @@ datasource db {
 enum Role {
   SUPER_ADMIN
   COMPANY_ADMIN
-  HR_STAFF
+  HR_ADMIN      @map("HR_STAFF")
+  FINANCE_ADMIN
   MANAGER
   EMPLOYEE
 }
@@ -34,6 +35,7 @@ enum AttendanceStatus {
 
 enum LeaveStatus {
   PENDING
+  WAITING_HR_APPROVAL
   APPROVED
   REJECTED
 }
@@ -43,16 +45,37 @@ enum PayrollStatus {
   PAID
 }
 
+enum SubscriptionPlan {
+  TRIAL
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum ClaimStatus {
+  WAITING_MANAGER_APPROVAL
+  PENDING_FINANCE
+  APPROVED
+  REJECTED
+  PAID
+}
+
 // ==========================================
 // CORE ENTITIES
 // ==========================================
 
 model Tenant {
-  id        String   @id @default(uuid())
-  name      String
-  subdomain String   @unique
-  plan      String   @default("STARTER")
-  createdAt DateTime @default(now()) @map("created_at")
+  id              String           @id @default(uuid())
+  name            String
+  subdomain       String           @unique
+  plan            SubscriptionPlan @default(STARTER) @map("subscription_plan")
+  legacyPlan      String @default("STARTER") @map("plan")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @default(now()) @updatedAt
+  trialEndsAt     DateTime?
+  subscriptionEnd DateTime?
+  isActive        Boolean          @default(true)
+  deletedAt       DateTime?
 
   // Relasi
   users           User[]
@@ -72,16 +95,24 @@ model Tenant {
 }
 
 model User {
-  id       String  @id @default(uuid())
-  tenantId String? @map("tenant_id") // Nullable untuk Super Admin StackPlus
-  email    String  @unique
-  password String
-  role     Role    @default(EMPLOYEE)
-  status   Boolean @default(true)
+  id                 String    @id @default(uuid())
+  tenantId           String?   @map("tenant_id") // Nullable untuk Super Admin StackPlus
+  email              String    @unique
+  password           String
+  role               Role      @default(EMPLOYEE)
+  status             Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now()) @updatedAt
+  deletedAt          DateTime?
 
-  tenant   Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee?
+  tenant         Tenant?              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee       Employee?
+  sessions       AuthSession[]
+  passwordResets PasswordResetToken[]
 
+  @@unique([tenantId, id])
+  @@index([tenantId, deletedAt])
   @@map("users")
 }
 
@@ -95,12 +126,15 @@ model Employee {
   joinDate         DateTime         @map("join_date")
   employmentStatus EmploymentStatus @default(ACTIVE) @map("employment_status")
   managerId        String?          @map("manager_id")
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @default(now()) @updatedAt
+  deletedAt        DateTime?
 
   // Relasi
   tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  manager      Employee?   @relation("EmployeeToManager", fields: [managerId], references: [id])
+  user         User        @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
+  department   Department? @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+  manager      Employee?   @relation("EmployeeToManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict)
   subordinates Employee[]  @relation("EmployeeToManager")
 
   attendances     Attendance[]
@@ -109,20 +143,29 @@ model Employee {
   payrolls        Payroll[]
   PerformanceGoal PerformanceGoal[]
 
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId])
+  @@index([tenantId, deletedAt, fullName])
+  @@index([tenantId, managerId])
+  @@index([tenantId, departmentId])
   @@map("employees")
 }
 
 model Department {
-  id                 String  @id @default(uuid())
-  tenantId           String  @map("tenant_id")
+  id                 String   @id @default(uuid())
+  tenantId           String   @map("tenant_id")
   name               String
-  parentDepartmentId String? @map("parent_department_id")
+  parentDepartmentId String?  @map("parent_department_id")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
 
   tenant           Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parentDepartment Department?  @relation("DepartmentHierarchy", fields: [parentDepartmentId], references: [id])
+  parentDepartment Department?  @relation("DepartmentHierarchy", fields: [tenantId, parentDepartmentId], references: [tenantId, id], onDelete: Restrict)
   childDepartments Department[] @relation("DepartmentHierarchy")
   employees        Employee[]
 
+  @@unique([tenantId, id])
+  @@index([tenantId, parentDepartmentId])
   @@map("departments")
 }
 
@@ -139,10 +182,15 @@ model Attendance {
   checkOut   DateTime?        @map("check_out")
   status     AttendanceStatus
   location   String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @default(now()) @updatedAt
+  deletedAt  DateTime?
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
+  @@unique([tenantId, employeeId, date])
+  @@index([tenantId, deletedAt, date])
   @@map("attendances")
 }
 
@@ -156,36 +204,49 @@ model LeaveRequest {
   status     LeaveStatus @default(PENDING)
   approvedBy String?     @map("approved_by")
   reason     String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @default(now()) @updatedAt
+  deletedAt  DateTime?
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
+  @@index([tenantId, deletedAt, employeeId])
+  @@index([tenantId, status])
   @@map("leave_requests")
 }
 
 model LeaveBalance {
-  id         String @id @default(uuid())
-  tenantId   String @map("tenant_id")
-  employeeId String @map("employee_id")
-  leaveType  String @map("leave_type")
+  id         String   @id @default(uuid())
+  tenantId   String   @map("tenant_id")
+  employeeId String   @map("employee_id")
+  leaveType  String   @map("leave_type")
   balance    Int
   year       Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
+  @@unique([tenantId, employeeId, leaveType, year])
+  @@index([tenantId, year])
   @@map("leave_balances")
 }
 
 model PayrollComponent {
-  id       String @id @default(uuid())
-  tenantId String @map("tenant_id")
-  name     String
-  type     String // "ALLOWANCE" or "DEDUCTION"
-  amount   Float
+  id           String   @id @default(uuid())
+  tenantId     String   @map("tenant_id")
+  name         String
+  type         String // "ALLOWANCE" or "DEDUCTION"
+  amount       Float
+  amountRupiah BigInt?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@map("payroll_components")
 }
 
@@ -196,29 +257,39 @@ model AuditLog {
   action    String
   entity    String
   timestamp DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId, timestamp])
   @@map("audit_logs")
 }
 
 model Payroll {
-  id          String        @id @default(uuid())
-  tenantId    String
-  employeeId  String
-  period      String // Contoh: "Agustus 2026"
-  basicSalary Float         @default(0)
-  allowance   Float         @default(0)
-  deduction   Float         @default(0)
-  netSalary   Float         @default(0)
-  status      PayrollStatus @default(DRAFT)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id                String        @id @default(uuid())
+  tenantId          String
+  employeeId        String
+  period            String // Contoh: "Agustus 2026"
+  basicSalary       Float         @default(0)
+  allowance         Float         @default(0)
+  deduction         Float         @default(0)
+  netSalary         Float         @default(0)
+  // Expand phase: retain legacy columns until the reviewed payroll cutover.
+  basicSalaryRupiah BigInt?
+  allowanceRupiah   BigInt?
+  deductionRupiah   BigInt?
+  netSalaryRupiah   BigInt?
+  deletedAt         DateTime?
+  status            PayrollStatus @default(DRAFT)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([employeeId, period]) // Cegah 1 karyawan digaji 2x di bulan yang sama
+  @@index([tenantId, deletedAt, period])
 }
 
 // --- TAMBAHAN FASE 3: KPI & PAJAK / BPJS ---
@@ -235,7 +306,9 @@ model PerformanceGoal {
   updatedAt  DateTime @updatedAt
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, employeeId])
 }
 
 model TaxBpjsConfig {
@@ -244,6 +317,7 @@ model TaxBpjsConfig {
   bpjsKesehatan       Float    @default(1.0) // Potongan Karyawan 1%
   bpjsKetenagakerjaan Float    @default(2.0) // Potongan Karyawan 2% (JHT)
   ptkpDasar           Float    @default(54000000) // PTKP TK/0 (Rp 54 Juta)
+  ptkpDasarRupiah     BigInt?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -260,4 +334,47 @@ model Candidate {
   updatedAt DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, stage])
+}
+
+model AuthSession {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consumedAt])
+  @@index([expiresAt])
+}
+
+// Quarantined historical accounts are never accepted by authentication.
+model LegacyCoreUser {
+  id        String   @id
+  email     String   @unique
+  password  String
+  name      String?
+  role      String   @default("ADMIN")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("User")
 }

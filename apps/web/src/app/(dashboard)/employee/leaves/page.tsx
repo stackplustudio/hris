@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
-import { api } from '@/lib/axios';
+import { getAllPages } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 
 interface Leave {
@@ -30,8 +30,7 @@ export default function EmployeeLeavesPage() {
       if (!session?.tenant?.id || !session?.employee?.id) return;
 
       try {
-        const res = await api.get(`/leaves?tenantId=${session.tenant.id}`);
-        const myLeaves = res.data.filter((l: any) => l.employeeId === session.employee.id);
+        const myLeaves = await getAllPages<Leave>('/leaves', { tenantId: session.tenant.id, employeeId: session.employee.id });
         setLeaves(myLeaves);
       } catch {
         // Gagal memuat data

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { api } from '@/lib/axios';
+import { api, getAllPages } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 
 interface Candidate {
@@ -25,19 +25,24 @@ export default function AdminRecruitmentPage() {
   const [newCandidate, setNewCandidate] = useState({ name: '', role: '' });
   const [isAdding, setIsAdding] = useState(false);
 
-  const fetchCandidates = async () => {
-    if (!session?.tenant?.id) return;
-    try {
-      const res = await api.get(`/recruitment?tenantId=${session.tenant.id}`);
-      setCandidates(res.data);
-    } catch {
-      toast.error('Gagal memuat data ATS');
-    }
-  };
+  const [revision, setRevision] = useState(0);
+  const fetchCandidates = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    if (!loading) fetchCandidates();
-  }, [session, loading]);
+    const controller = new AbortController();
+    const load = async () => {
+      const tenantId = session?.tenant?.id;
+      if (!tenantId) return;
+      try {
+        const rows = await getAllPages<Candidate>('/recruitment', { tenantId }, controller.signal);
+        if (!controller.signal.aborted) setCandidates(rows);
+      } catch {
+        if (!controller.signal.aborted) toast.error('Daftar kandidat gagal dimuat. Muat ulang halaman.');
+      }
+    };
+    if (!loading) void load();
+    return () => controller.abort();
+  }, [session, loading, revision]);
 
   const handleAddCandidate = async (e: React.FormEvent) => {
     e.preventDefault();

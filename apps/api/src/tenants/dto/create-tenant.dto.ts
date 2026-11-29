@@ -1,15 +1,22 @@
-import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import { SubscriptionPlan } from '@cahyodev/database';
 
 export class CreateTenantDto {
   @IsString()
   @IsNotEmpty()
-  name: string;
-
+  @MaxLength(120)
+  name!: string;
   @IsString()
-  @IsNotEmpty()
-  subdomain: string;
-
-  @IsString()
+  @Matches(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/)
+  subdomain!: string;
   @IsOptional()
-  plan?: string;
+  @IsEnum(SubscriptionPlan)
+  plan?: SubscriptionPlan;
 }

@@ -1,94 +1,166 @@
-import { Injectable } from '@nestjs/common';
-import { CreateAttendanceDto } from './dto/create-attendance.dto';
-import { UpdateAttendanceDto } from './dto/update-attendance.dto';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@cahyodev/database';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  AccessService,
+  EMPLOYEE_SUMMARY,
+  HR_ROLES,
+} from '../common/access.service';
+import { pageArgs, pageMeta, ResourceQueryDto } from '../common/query.dto';
+import type { AuthUser } from '../auth/auth-user';
+import type { CreateAttendanceDto } from './dto/create-attendance.dto';
+import type { UpdateAttendanceDto } from './dto/update-attendance.dto';
+
+const ATTENDANCE_SELECT = {
+  id: true,
+  tenantId: true,
+  employeeId: true,
+  date: true,
+  checkIn: true,
+  checkOut: true,
+  status: true,
+  location: true,
+  employee: { select: EMPLOYEE_SUMMARY },
+} satisfies Prisma.AttendanceSelect;
 
 @Injectable()
 export class AttendancesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+  ) {}
 
-  async create(createAttendanceDto: CreateAttendanceDto) {
-    let finalStatus: any = createAttendanceDto.status || 'PRESENT';
+  async create(user: AuthUser, input: CreateAttendanceDto) {
+    const tenantId = this.access.tenant(user, input.tenantId);
+    const employeeId = input.employeeId ?? user.employeeId;
+    const isHr = HR_ROLES.some((role) => role === user.role);
+    if (!employeeId) throw new BadRequestException('Karyawan wajib dipilih.');
+    if (!isHr && employeeId !== user.employeeId)
+      throw new ForbiddenException(
+        'Anda hanya dapat mencatat kehadiran sendiri.',
+      );
+    await this.access.employee(user, employeeId);
+    const now = new Date();
+    const checkIn = isHr && input.checkIn ? new Date(input.checkIn) : now;
+    const hour = (checkIn.getUTCHours() + 7) % 24;
+    const status =
+      hour > 9 || (hour === 9 && checkIn.getUTCMinutes() > 15)
+        ? 'LATE'
+        : 'PRESENT';
+    return this.prisma.$transaction(async (tx) => {
+      const result = await tx.attendance.create({
+        data: {
+          tenantId,
+          employeeId,
+          date: isHr
+            ? new Date(input.date)
+            : new Date(now.toISOString().slice(0, 10)),
+          checkIn,
+          checkOut: isHr && input.checkOut ? new Date(input.checkOut) : null,
+          status: isHr ? (input.status ?? status) : status,
+          location: input.location,
+        },
+        select: ATTENDANCE_SELECT,
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorId: user.userId,
+          action: 'CREATE_ATTENDANCE',
+          entity: result.id,
+        },
+        select: { id: true },
+      });
+      return result;
+    });
+  }
 
-    // Auto Keterlambatan (ATT-03): Jika check-in setelah jam 09:15 WIB, status otomatis LATE
-    if (createAttendanceDto.checkIn) {
-      const checkInDate = new Date(createAttendanceDto.checkIn);
-      // Konversi ke zona waktu Indonesia Barat (UTC+7)
-      const wibHour = (checkInDate.getUTCHours() + 7) % 24;
-      const wibMinute = checkInDate.getUTCMinutes();
+  async findAll(user: AuthUser, query: ResourceQueryDto) {
+    const tenantId = this.access.tenant(user, query.tenantId);
+    const where = {
+      tenantId,
+      deletedAt: null,
+      employee: this.access.employeeScope(user, query.employeeId),
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.attendance.findMany({
+        where,
+        select: ATTENDANCE_SELECT,
+        ...pageArgs(query),
+        orderBy: [{ date: 'desc' }, { id: 'asc' }],
+      }),
+      this.prisma.attendance.count({ where }),
+    ]);
+    return { data, meta: pageMeta(total, query) };
+  }
 
-      if (wibHour > 9 || (wibHour === 9 && wibMinute > 15)) {
-        finalStatus = 'LATE';
-      }
-    }
-
-    const attendance = await this.prisma.attendance.create({
-      data: {
-        ...createAttendanceDto,
-        status: finalStatus,
-        date: new Date(createAttendanceDto.date),
-        checkIn: createAttendanceDto.checkIn ? new Date(createAttendanceDto.checkIn) : null,
-        checkOut: createAttendanceDto.checkOut ? new Date(createAttendanceDto.checkOut) : null,
+  async update(user: AuthUser, id: string, input: UpdateAttendanceDto) {
+    const tenantId = this.access.tenant(user);
+    const isHr = HR_ROLES.some((role) => role === user.role);
+    if (!isHr && Object.keys(input).some((key) => key !== 'checkOut'))
+      throw new ForbiddenException(
+        'Anda hanya dapat mencatat waktu pulang sendiri.',
+      );
+    const record = await this.prisma.attendance.findFirst({
+      where: {
+        id,
+        tenantId,
+        deletedAt: null,
+        employee: this.access.employeeScope(user),
       },
+      select: ATTENDANCE_SELECT,
     });
-
-    return attendance;
+    if (!record) throw new NotFoundException('Data kehadiran tidak ditemukan.');
+    if (!isHr && record.employeeId !== user.employeeId)
+      throw new ForbiddenException();
+    if (!isHr && (!record.checkIn || record.checkOut || !input.checkOut))
+      throw new ConflictException(
+        'Kehadiran ini tidak dapat dicatat pulang kembali.',
+      );
+    return this.prisma.$transaction(async (tx) => {
+      const result = await tx.attendance.update({
+        where: {
+          id,
+          tenantId,
+          deletedAt: null,
+          ...(!isHr ? { checkOut: null } : {}),
+        },
+        data: isHr
+          ? {
+              ...input,
+              date: input.date ? new Date(input.date) : undefined,
+              checkIn: input.checkIn ? new Date(input.checkIn) : undefined,
+              checkOut: input.checkOut ? new Date(input.checkOut) : undefined,
+            }
+          : { checkOut: new Date() },
+        select: ATTENDANCE_SELECT,
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorId: user.userId,
+          action: 'UPDATE_ATTENDANCE',
+          entity: id,
+        },
+        select: { id: true },
+      });
+      return result;
+    });
   }
 
-  // Mengambil histori absensi per tenant (untuk dashboard Admin)
-  async findAllByTenant(tenantId: string) {
-    return this.prisma.attendance.findMany({
-      where: { tenantId },
-      include: {
-        employee: {
-          select: { fullName: true, position: true }
-        }
-      },
-      orderBy: { date: 'desc' },
-    });
-  }
-
-  // Mengambil histori absensi per karyawan (untuk Self-Service Portal)
-  async findAllByEmployee(employeeId: string) {
-    return this.prisma.attendance.findMany({
-      where: { employeeId },
-      orderBy: { date: 'desc' },
-    });
-  }
-
-  async update(id: string, updateAttendanceDto: UpdateAttendanceDto) {
-    const dataToUpdate: any = { ...updateAttendanceDto };
-    
-    // Parsing ulang tanggal jika ada update (misal koreksi manual oleh HR atau check-out)
-    if (updateAttendanceDto.date) dataToUpdate.date = new Date(updateAttendanceDto.date);
-    if (updateAttendanceDto.checkIn) dataToUpdate.checkIn = new Date(updateAttendanceDto.checkIn);
-    if (updateAttendanceDto.checkOut) dataToUpdate.checkOut = new Date(updateAttendanceDto.checkOut);
-
-    const updated = await this.prisma.attendance.update({
-      where: { id },
-      data: dataToUpdate,
-    });
-
-    // Catat Audit Log jika koreksi status dilakukan
-    if (updateAttendanceDto.status) {
-      try {
-        await this.prisma.auditLog.create({
-          data: {
-            tenantId: updated.tenantId,
-            actorId: 'HR Admin',
-            action: 'KOREKSI_ABSENSI',
-            entity: `Attendance: ID ${id} -> Status ${updateAttendanceDto.status}`,
-          },
-        });
-      } catch (e) {}
-    }
-
-    return updated;
-  }
-
-  async remove(id: string) {
-    return this.prisma.attendance.delete({
-      where: { id },
+  async remove(user: AuthUser, id: string) {
+    this.access.assertHr(user);
+    const tenantId = this.access.tenant(user);
+    return this.prisma.attendance.update({
+      where: { id, tenantId, deletedAt: null },
+      data: { deletedAt: new Date() },
+      select: { id: true },
     });
   }
 }

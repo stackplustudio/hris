@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Plus, X } from 'lucide-react';
-import { api } from '@/lib/axios';
+import { api, getAllPages } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 
 interface PerformanceGoalItem {
@@ -41,29 +41,31 @@ export default function AdminPerformancePage() {
 
   const tenantId = session?.tenant?.id;
 
-  const fetchData = async () => {
-    if (!tenantId) return;
-
-    try {
-      const [resGoals, resEmps] = await Promise.all([
-        api.get(`/performance?tenantId=${tenantId}`),
-        api.get(`/employees?tenantId=${tenantId}`),
-      ]);
-      setGoals(resGoals.data);
-      setEmployees(resEmps.data);
-      if (resEmps.data.length > 0 && !newGoal.employeeId) {
-        setNewGoal((prev) => ({ ...prev, employeeId: resEmps.data[0].id }));
-      }
-    } catch {
-      toast.error('Gagal memuat data KPI');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [revision, setRevision] = useState(0);
+  const fetchData = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    if (!authLoading) fetchData();
-  }, [session, authLoading]);
+    const controller = new AbortController();
+    const load = async () => {
+      if (!tenantId) return;
+      try {
+        const [goalRows, employeeRows] = await Promise.all([
+          getAllPages<PerformanceGoalItem>('/performance', { tenantId }, controller.signal),
+          getAllPages<EmployeeOption>('/employees', { tenantId }, controller.signal),
+        ]);
+        if (controller.signal.aborted) return;
+        setGoals(goalRows);
+        setEmployees(employeeRows);
+        if (employeeRows.length > 0) setNewGoal(previous => ({ ...previous, employeeId: previous.employeeId || employeeRows[0].id }));
+      } catch {
+        if (!controller.signal.aborted) toast.error('Target kinerja gagal dimuat. Muat ulang halaman.');
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+    if (!authLoading) void load();
+    return () => controller.abort();
+  }, [session, authLoading, tenantId, revision]);
 
   // Tambah Goal baru
   const handleCreateGoal = async (e: React.FormEvent) => {

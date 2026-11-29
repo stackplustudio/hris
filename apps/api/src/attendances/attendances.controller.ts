@@ -1,41 +1,43 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth-user';
+import { IdParamDto, ResourceQueryDto } from '../common/query.dto';
 import { AttendancesService } from './attendances.service';
 import { CreateAttendanceDto } from './dto/create-attendance.dto';
 import { UpdateAttendanceDto } from './dto/update-attendance.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'; // Sesuai aturan boilerplate StackPlus
 
-@UseGuards(JwtAuthGuard)
 @Controller('attendances')
+@Roles('COMPANY_ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')
 export class AttendancesController {
-  constructor(private readonly attendancesService: AttendancesService) {}
-
+  constructor(private readonly attendances: AttendancesService) {}
   @Post()
-  create(@Body() createAttendanceDto: CreateAttendanceDto) {
-    return this.attendancesService.create(createAttendanceDto);
+  create(@CurrentUser() user: AuthUser, @Body() body: CreateAttendanceDto) {
+    return this.attendances.create(user, body);
   }
-
-  // Endpoint serbaguna: GET /attendances?tenantId=123 atau GET /attendances?employeeId=456
   @Get()
-  findAll(
-    @Query('tenantId') tenantId?: string,
-    @Query('employeeId') employeeId?: string,
-  ) {
-    if (tenantId) {
-      return this.attendancesService.findAllByTenant(tenantId);
-    }
-    if (employeeId) {
-      return this.attendancesService.findAllByEmployee(employeeId);
-    }
-    return { error: 'Please provide either tenantId or employeeId query parameter' };
+  findAll(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.attendances.findAll(user, query);
   }
-
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateAttendanceDto: UpdateAttendanceDto) {
-    return this.attendancesService.update(id, updateAttendanceDto);
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param() params: IdParamDto,
+    @Body() body: UpdateAttendanceDto,
+  ) {
+    return this.attendances.update(user, params.id, body);
   }
-
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.attendancesService.remove(id);
+  @Roles('COMPANY_ADMIN', 'HR_ADMIN')
+  remove(@CurrentUser() user: AuthUser, @Param() params: IdParamDto) {
+    return this.attendances.remove(user, params.id);
   }
 }

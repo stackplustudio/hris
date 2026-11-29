@@ -1,31 +1,41 @@
-import { Controller, Get, Post, Body, Query, UseGuards, Request, Patch, Param } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth-user';
+import { IdParamDto, ResourceQueryDto } from '../common/query.dto';
 import { PerformanceService } from './performance.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateGoalDto, UpdateScoreDto } from './dto/performance.dto';
 
-@UseGuards(JwtAuthGuard)
 @Controller('performance')
+@Roles('COMPANY_ADMIN', 'HR_ADMIN', 'MANAGER')
 export class PerformanceController {
-  constructor(private readonly performanceService: PerformanceService) {}
-
+  constructor(private readonly performance: PerformanceService) {}
   @Get()
-  findAll(@Query('tenantId') tenantId: string) {
-    return this.performanceService.findAll(tenantId);
+  findAll(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.performance.findAll(user, query);
   }
-
   @Get('my-goals')
-  findMyGoals(@Request() req: any) {
-    // Seperti biasa, id diambil otomatis dari JWT
-    const targetId = req.user.userId || req.user.sub || req.user.id;
-    return this.performanceService.findMyGoals(targetId);
+  @Roles('COMPANY_ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')
+  own(@CurrentUser() user: AuthUser, @Query() query: ResourceQueryDto) {
+    return this.performance.findAll(user, query, true);
   }
-
   @Post()
-  createGoal(@Body() body: any) {
-    return this.performanceService.createGoal(body);
+  create(@CurrentUser() user: AuthUser, @Body() body: CreateGoalDto) {
+    return this.performance.createGoal(user, body);
   }
-
   @Patch(':id/score')
-  updateScore(@Param('id') id: string, @Body('score') score: number) {
-    return this.performanceService.updateScore(id, score);
+  score(
+    @CurrentUser() user: AuthUser,
+    @Param() params: IdParamDto,
+    @Body() body: UpdateScoreDto,
+  ) {
+    return this.performance.updateScore(user, params.id, body.score);
   }
 }
