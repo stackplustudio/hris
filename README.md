@@ -30,6 +30,8 @@ PostgreSQL Server lokal dan Docker tidak diperlukan untuk development atau quali
 
 Schema aktif hanya [packages/database/prisma/schema.prisma](./packages/database/prisma/schema.prisma). Source logo yang dipakai aplikasi tersedia di [apps/web/public](./apps/web/public/).
 
+Seluruh package berbagi [pnpm-lock.yaml root](./pnpm-lock.yaml). Jalankan instalasi dari root workspace; jangan membuat atau mengunggah lockfile terpisah di apps atau packages.
+
 ## Persiapan
 
 Dari root repository:
@@ -146,6 +148,10 @@ Browser test memakai build frontend production pada port 3100. Pada Windows, Edg
 - Variables: TEST_DATABASE_TARGET dan PROTECTED_DATABASE_TARGETS.
 
 [Security workflow](./.github/workflows/security.yml) mempertahankan audit dependency, Gitleaks native, dan Trivy filesystem. [Docker workflow](./.github/workflows/docker-optional.yml) hanya dipicu manual dan bukan gate wajib untuk deployment tanpa Docker.
+
+Jika database-integration gagal, periksa konfigurasi environment GitHub terlebih dahulu. File environment lokal tidak diunggah dan tidak otomatis tersedia pada runner. Ikuti [langkah konfigurasi dan diagnosis CI](./NEON-TESTING.md#konfigurasi-github-actions). Job tetap gagal jika konfigurasi test belum lengkap; jangan mengisi URL production untuk meloloskannya.
+
+Gitleaks tetap memindai riwayat Git. [.gitleaksignore](./.gitleaksignore) hanya mengecualikan enam fingerprint historis badge CircleCI publik dari template NestJS yang sudah dicocokkan dengan upstream. Pengecualian ini tidak berlaku untuk key baru, commit baru, atau seluruh file README.
 
 API dapat dijalankan sebagai proses Node dari workspace yang sudah dibangun. Pasang environment production pada platform, jalankan migrasi yang sudah ditinjau, lalu gunakan pnpm --filter api start:prod. Frontend dapat memakai pnpm --filter web start. Build/validasi image tersedia melalui [Dockerfile API](./apps/api/Dockerfile) bila memilih deployment container.
 

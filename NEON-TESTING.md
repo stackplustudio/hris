@@ -94,6 +94,30 @@ Windows dapat memakai Edge terpasang dengan mengisi `PLAYWRIGHT_EXECUTABLE_PATH`
 - Database test dipakai secara serial melalui concurrency group.
 - Secret yang tidak tersedia menyebabkan job gagal jelas; integration test tidak di-skip atau diganti mock. PR dari fork memerlukan alur review maintainer sebelum mendapat akses secret; jangan gunakan `pull_request_target` untuk menjalankan kode PR dengan secret.
 
+### Konfigurasi GitHub Actions
+
+File environment lokal tidak dikirim ke GitHub. Di repository, buka Settings > Environments > hris-integration. Buat environment tersebut jika belum tersedia, kemudian isi:
+
+| Tempat | Nama | Isi |
+|---|---|---|
+| Environment secrets | TEST_DATABASE_URL | URL pooled untuk database test khusus |
+| Environment secrets | TEST_DIRECT_URL | URL direct untuk database dan role test yang sama |
+| Environment variables | TEST_DATABASE_TARGET | host-direct:5432/nama_database_test yang cocok persis |
+| Environment variables | PROTECTED_DATABASE_TARGETS | Seluruh target aplikasi/production, dipisahkan koma, tanpa URL lengkap atau kredensial |
+
+Jangan memasukkan URL database pada Variables, source, atau chat. Gunakan endpoint Neon test yang berbeda dan role test terbatas sesuai bagian provisioning. Menambahkan secret aplikasi DATABASE_URL saja tidak memenuhi konfigurasi integration test.
+
+Job memeriksa keempat variabel sebelum instalasi dependency, lalu menjalankan pemeriksaan target, TLS, identitas server, dan hak role sebelum migrasi. Pemeriksaan awal hanya memastikan variabel tersedia; hasilnya bukan bukti koneksi atau izin database sudah benar.
+
+| Kegagalan | Tindakan |
+|---|---|
+| Dedicated Neon test configuration missing | Isi nama Secrets/Variables yang disebutkan anotasi pada environment hris-integration |
+| TestSafetyGuard | Periksa pemisahan endpoint, nama database/role test, TLS, target eksplisit, dan denylist; jangan melemahkan guard |
+| Prisma authentication/connection error | Periksa kredensial role test, endpoint direct, dan akses jaringan Neon; jangan memakai koneksi production sebagai pengganti |
+| Migration pending atau schema drift | Tinjau riwayat dan schema pada database test; selesaikan reconciliation sebelum menjalankan integration test |
+
+Setelah konfigurasi benar dan perubahan workflow sudah didorong ke branch PR, jalankan ulang job yang gagal. Satu database test bersama tetap dipakai secara serial. Kegagalan job yang memakai environment dapat ditampilkan GitHub sebagai deployment environment gagal; periksa nama environment dan hasil Vercel secara terpisah.
+
 [Security workflow](./.github/workflows/security.yml) mempertahankan audit dependency, Gitleaks native, dan Trivy filesystem. [Docker workflow](./.github/workflows/docker-optional.yml) hanya berjalan manual. Build/scan container bukan penghambat modul 0 untuk deployment tanpa Docker.
 
 Developer yang memilih database lokal dapat memakai [compose.test.yml](./compose.test.yml), dengan URL test lokal port 5433, nama *_test, target eksplisit, dan endpoint aplikasi terlindungi yang berbeda. Ini pilihan tambahan, bukan pengganti pembuktian Neon test yang menjadi target utama.

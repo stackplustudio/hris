@@ -6,8 +6,8 @@ node_modules/
 # Secrets and local environment; only reviewed root templates are shareable.
 .env
 .env.*
-!.env.example
-!.env.test.example
+!/.env.example
+!/.env.test.example
 .envrc
 *.local.env
 .npmrc.local
@@ -97,6 +97,10 @@ Thumbs.db
 *.swo
 *~
 pnpm-lock.yaml.*
+
+# Workspace packages share the reviewed root lockfile.
+/apps/*/pnpm-lock.yaml
+/packages/*/pnpm-lock.yaml
 
 # Internal references and local agent state
 /docs/

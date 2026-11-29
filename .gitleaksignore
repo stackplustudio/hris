@@ -1,0 +1,9 @@
+# Public CircleCI badge copied from the NestJS starter, verified against upstream.
+# Only these six historical findings are excluded; new commits remain scanned.
+# Source: https://github.com/nestjs/typescript-starter/blob/master/README.md
+7cae09dbd12ac16ffe2356eeae2b0c6dc04ed724:apps/api/README.md:generic-api-key:5
+83b57894e9f63457cc6446e462cc9cd40a9b3f74:apps/api/README.md:generic-api-key:5
+8786a61af14385cf285e7d175b2905b57324ac05:apps/api/README.md:generic-api-key:5
+a477139ec829eb0c264399e5efd57967e69a75e6:apps/api/README.md:generic-api-key:5
+ccc6f7a1916416f8b945f3028920f7cdb69b3c15:apps/api/README.md:generic-api-key:5
+d3d30bc9f23873641ae474b5bd5e25ce0a856e6b:apps/api/README.md:generic-api-key:5

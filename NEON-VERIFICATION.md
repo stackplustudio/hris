@@ -87,7 +87,7 @@ Untuk aplikasi existing, selesaikan reconciliation dan peninjauan backup dahulu,
 | YAML workflow dan struktur gate | Parse lulus; tidak ada PostgreSQL service container atau command Docker pada workflow utama; job integration tetap wajib |
 | Migration test dan integration nyata | Terblokir sebelum koneksi test: TEST_DATABASE_URL, TEST_DIRECT_URL, dan TEST_DATABASE_TARGET belum tersedia |
 | Schema reconciliation aplikasi existing | Belum lulus: ditemukan drift dan tiga migrasi belum tercatat diterapkan |
-| GitHub Actions, Gitleaks native, Trivy filesystem | Konfigurasi disiapkan, belum dieksekusi di GitHub |
+| GitHub Actions, Gitleaks native, Trivy filesystem | Run PR #1 telah diperiksa; security scan direproduksi dan diperbaiki lokal. Run GitHub untuk perubahan terbaru masih perlu dijalankan |
 | Docker build/container scan | Opsional; tidak dijalankan pada sesi ini |
 
 Bukti perintah tersedia pada log .m0-neon-* yang diabaikan Git. Kegagalan preflight integration menghasilkan exit code 1; tidak diubah menjadi skip atau dianggap berhasil.
@@ -114,3 +114,37 @@ Codebase Memory digunakan untuk menelusuri pengaman dan konfigurasi; index diper
 6. Tutup audit dan commit final modul 0 setelah gate wajib PostgreSQL berhasil. Perubahan saat ini berada pada branch modul 0; modul belum ditandai selesai.
 
 Referensi koneksi: [Neon Prisma guide](https://neon.com/docs/guides/prisma). Panduan provider saat ini membahas Prisma lebih baru; proyek ini mempertahankan Prisma 5 sesuai arsitektur, dengan pasangan pooled/direct yang telah diverifikasi baca-saja.
+
+## Perbaikan check GitHub PR #1
+
+Tanggal pemeriksaan: 29 November 2026. Head PR yang diperiksa: 0f25e0f23c5e2f9fe9b69fa231c7b0295e78292b. Run Quality gate pull request: 46243451582. Run Security scans: 46243451620.
+
+Job quality-gate dan dependency-audit lulus pada GitHub. Job database-integration gagal pada pnpm db:migrate:test; dua job security gagal saat pemindaian. API GitHub publik menyediakan status langkah, tetapi unduhan log lengkap memerlukan akses akun sehingga pesan error migrasi remote belum dapat dibaca.
+
+### Penyebab dan perubahan
+
+- Trivy 0.70.0 menemukan temuan high/critical pada dua lockfile package lama. Root lockfile tidak memiliki temuan high/critical pada pemindaian yang sama. Lockfile duplikat di apps/web dan packages/database dihapus; seluruh importer dan dependency tetap di root lockfile. Gitignore mencegah lockfile package muncul kembali. Tidak ada advisory, package, atau direktori source yang dikecualikan dari scan.
+- Gitleaks 8.24.3 menemukan enam fingerprint generic-api-key pada baris badge CircleCI template NestJS di riwayat README API. Nilainya dicocokkan persis dengan template resmi upstream. Referensi badge yang tidak dipakai dihapus dari source saat ini. [.gitleaksignore](./.gitleaksignore) hanya memuat enam fingerprint commit/file/rule/baris tersebut, tanpa pengecualian menyeluruh untuk README, environment, rule, atau commit baru.
+- [CI](./.github/workflows/ci.yml) mendapat preflight empat variabel dedicated Neon test. Kegagalan menyebut nama variabel yang kurang tanpa mencetak nilainya. Migrasi, schema check, integration test, concurrency, environment, dan pengaman production tetap wajib.
+- [README](./README.md) dan [panduan Neon](./NEON-TESTING.md) menjelaskan root lockfile serta konfigurasi GitHub yang harus diisi terpisah dari environment lokal. Negasi template pada [.gitignore](./.gitignore) dibatasi pada dua template root yang ditinjau.
+
+### Bukti verifikasi perbaikan
+
+- Native scanner diunduh dari release resmi dan SHA256 arsip Windows dicocokkan dengan checksum release. Pemindaian tidak membutuhkan Docker.
+- Gitleaks git pada riwayat repository: exit code 0 setelah enam false positive historis yang ditinjau dikecualikan. Canary sintetis pada file dan baris yang sama di commit baru tetap terdeteksi, exit code 1.
+- Trivy filesystem dengan vuln,secret,misconfig dan severity HIGH,CRITICAL pada salinan checkout Git yang telah diberi perubahan: exit code 0. Root lockfile dan Dockerfile API tetap dipindai. Salinan checkout menghindari hasil palsu dari dependency lokal, environment lokal, dan alat diagnostik yang tidak dikirim ke CI.
+- Frozen install dari root lulus tanpa perubahan pada root lockfile. Generate Prisma Client, typecheck, lint, coverage unit/HTTP (274 tes, 17 suite), 9 regression database-safety, 50 security HTTP, production build, dan 30 browser test desktop/tablet/mobile juga lulus pada verifikasi ulang ini.
+- pnpm audit --prod --audit-level high dan pnpm audit --audit-level high masing-masing exit code 0. Temuan yang tetap dilaporkan: production 11 moderate; seluruh dependency 27 moderate dan 2 low. Laporan JSON dipakai untuk membaca rincian temuan; keputusan gate mengikuti perintah yang sama persis dengan CI.
+- YAML workflow berhasil diparse. Tujuh kasus preflight meliputi seluruh variabel hilang, setiap variabel hilang, whitespace, dan variabel lengkap; tidak ada nilai canary yang tercetak. Perintah migrasi, schema check, dan integration test masih ada tanpa continue-on-error.
+- Percobaan pnpm db:migrate:test lokal berhenti dengan TestSafetyGuard sebelum koneksi test karena TEST_DATABASE_URL, TEST_DIRECT_URL, dan TEST_DATABASE_TARGET belum tersedia. Tidak ada fallback, migrasi, atau fixture yang dijalankan pada database aplikasi.
+- API deployments GitHub mengonfirmasi dua status failure pada environment hris-integration untuk head PR yang diperiksa. Deployment Preview berstatus success. Banner deployment gagal tidak membuktikan deployment Vercel gagal.
+- Dua puluh empat kasus git check-ignore lulus, termasuk secret, template root, template nested, lockfile package, root lockfile, migration, source, dan aset runtime. Audit kandidat Git menemukan 0 nilai secret lokal, 0 kandidat aset mentah, dan 0 file besar. git diff --check lulus.
+
+Run GitHub setelah perubahan ini, migrasi PostgreSQL nyata, schema reconciliation, dan integration test tetap belum terverifikasi. Ini bukan laporan bahwa semua check GitHub sudah hijau atau modul 0 selesai. Lihat konfigurasi yang perlu diisi pada [panduan CI Neon](./NEON-TESTING.md#konfigurasi-github-actions).
+
+### Audit Anti-Slop untuk perbaikan CI
+
+- Core / evidence: PASS. Hasil lokal, status GitHub lama, dan blocker Neon dibedakan; tidak ada klaim modul 0 atau pipeline terbaru selesai tanpa bukti.
+- Code comments: PASS. Komentar baru menjelaskan alasan root lockfile dan cakupan fingerprint historis. Tidak ada perubahan komentar yang dipakai sebagai alasan mengubah business logic.
+- Copywriting: PASS. Anotasi CI menyebut nama variabel yang kurang, jenis tempat penyimpanan, dan panduan yang harus dibaca tanpa mencetak nilai secret.
+- UI, human, dan layoutmobile: tidak berlaku untuk perubahan konfigurasi/dokumentasi ini; tidak ada UI, CSS, komponen, logo, atau asset baru. Tiga puluh browser test tetap dijalankan sebagai regresi, bukan klaim audit visual seluruh HRIS.
