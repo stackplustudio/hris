@@ -1,5 +1,7 @@
 # Verifikasi perubahan Neon dan testing HRIS
 
+Catatan verifikasi awal sebelum CI lulus. Blocker dan hasil gagal di bawah dipertahankan sebagai riwayat, bukan status terkini. Lihat [status penerimaan terbaru](./README.md).
+
 Tanggal: 29 November 2026. Branch: feat/hris-m0-technical-foundation.
 
 **Status modul 0: belum selesai.** Penyesuaian konfigurasi sudah tersedia dan quality gate tanpa database nyata lulus. Migrasi PostgreSQL nyata, reconciliation yang selesai tanpa drift, dan integration test dedicated Neon belum lulus.
@@ -8,20 +10,20 @@ Tanggal: 29 November 2026. Branch: feat/hris-m0-technical-foundation.
 
 | Kelompok | File |
 |---|---|
-| Contoh environment dan pengabaian secret | [.env.example](./.env.example), [.env.test.example](./.env.test.example), [.gitignore](./.gitignore) |
-| Perintah proyek | [package.json](./package.json), [API package.json](./apps/api/package.json) |
-| Prisma connection/test safety | [test-safety.ts](./packages/database/test-safety.ts), [database exports](./packages/database/index.ts) |
-| Environment API | [environment.ts](./apps/api/src/config/environment.ts), [app.module.ts](./apps/api/src/app.module.ts) |
-| Regression konfigurasi | [environment.spec.ts](./apps/api/src/config/environment.spec.ts), [database-safety.spec.ts](./apps/api/src/config/database-safety.spec.ts) |
-| Setup dan integration test | [setup-unit.ts](./apps/api/test/setup-unit.ts), [test-safety.guard.ts](./apps/api/test/test-safety.guard.ts), [app.e2e-spec.ts](./apps/api/test/app.e2e-spec.ts) |
-| Runner dan pengujian runner | [database.cjs](./scripts/database.cjs), [database.test.cjs](./scripts/database.test.cjs) |
-| CI | [ci.yml](./.github/workflows/ci.yml), [security.yml](./.github/workflows/security.yml), [docker-optional.yml](./.github/workflows/docker-optional.yml) |
-| Referensi arsitektur terkait keputusan baru | [AGENTS](./docs/AGENTS.md), [architecture](./docs/architecture.md), [database standards](./docs/database-standards.md), [environment registry](./docs/env-and-secrets.md), [security rules](./docs/security-rules.md), [testing runbook](./docs/testing-runbook.md), [CI/CD](./docs/ci-cd.md), [security scanning](./docs/security-scanning.md) |
-| Panduan dan laporan | [FOUNDATION](./FOUNDATION.md), [NEON-TESTING](./NEON-TESTING.md), laporan ini |
+| Contoh environment dan pengabaian secret | [.env.example](../../.env.example), [.env.test.example](../../.env.test.example), [.gitignore](../../.gitignore) |
+| Perintah proyek | [package.json](../../package.json), [API package.json](../../apps/api/package.json) |
+| Prisma connection/test safety | [test-safety.ts](../../packages/database/test-safety.ts), [database exports](../../packages/database/index.ts) |
+| Environment API | [environment.ts](../../apps/api/src/config/environment.ts), [app.module.ts](../../apps/api/src/app.module.ts) |
+| Regression konfigurasi | [environment.spec.ts](../../apps/api/src/config/environment.spec.ts), [database-safety.spec.ts](../../apps/api/src/config/database-safety.spec.ts) |
+| Setup dan integration test | [setup-unit.ts](../../apps/api/test/setup-unit.ts), [test-safety.guard.ts](../../apps/api/test/test-safety.guard.ts), [app.e2e-spec.ts](../../apps/api/test/app.e2e-spec.ts) |
+| Runner dan pengujian runner | [database.cjs](../../scripts/database.cjs), [database.test.cjs](../../scripts/database.test.cjs) |
+| CI | [ci.yml](../../.github/workflows/ci.yml), [security.yml](../../.github/workflows/security.yml), [docker-optional.yml](../../.github/workflows/docker-optional.yml) |
+| Referensi arsitektur terkait keputusan baru | [AGENTS](../../docs/AGENTS.md), [architecture](../../docs/architecture.md), [database standards](../../docs/database-standards.md), [environment registry](../../docs/env-and-secrets.md), [security rules](../../docs/security-rules.md), [testing runbook](../../docs/testing-runbook.md), [CI/CD](../../docs/ci-cd.md), [security scanning](../../docs/security-scanning.md) |
+| Panduan dan laporan | [FOUNDATION](./IMPLEMENTATION.md), [NEON-TESTING](../../NEON-TESTING.md), laporan ini |
 
-[.env](./.env) di root dibuat sebagai file lokal yang diabaikan Git. Koneksi berasal dari [apps/api/.env](./apps/api/.env), yang tetap ada dan tidak diubah. Kredensial database lama dipertahankan; secret JWT lokal access/refresh dibuat baru dan terpisah.
+[.env](../../.env) di root dibuat sebagai file lokal yang diabaikan Git. Koneksi berasal dari [apps/api/.env](../../apps/api/.env), yang tetap ada dan tidak diubah. Kredensial database lama dipertahankan; secret JWT lokal access/refresh dibuat baru dan terpisah.
 
-Schema [Prisma aktif](./packages/database/prisma/schema.prisma) sudah memakai PostgreSQL serta directUrl yang sesuai Prisma 5.22. Penyesuaian strategi ini tidak memerlukan upgrade Prisma, adapter baru, atau perubahan model/migrasi tambahan. Dockerfile dan Compose tetap dipertahankan.
+Schema [Prisma aktif](../../packages/database/prisma/schema.prisma) sudah memakai PostgreSQL serta directUrl yang sesuai Prisma 5.22. Penyesuaian strategi ini tidak memerlukan upgrade Prisma, adapter baru, atau perubahan model/migrasi tambahan. Dockerfile dan Compose tetap dipertahankan.
 
 ## Environment yang diperlukan
 
@@ -37,7 +39,7 @@ DB_MIGRATION_TARGET hanya diisi untuk migrasi aplikasi setelah target, backup, d
 
 ## Menjalankan migration dan testing tanpa Docker
 
-Panduan lengkap dan langkah provisioning ada di [NEON-TESTING](./NEON-TESTING.md).
+Panduan lengkap dan langkah provisioning ada di [NEON-TESTING](../../NEON-TESTING.md).
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -124,9 +126,9 @@ Job quality-gate dan dependency-audit lulus pada GitHub. Job database-integratio
 ### Penyebab dan perubahan
 
 - Trivy 0.70.0 menemukan temuan high/critical pada dua lockfile package lama. Root lockfile tidak memiliki temuan high/critical pada pemindaian yang sama. Lockfile duplikat di apps/web dan packages/database dihapus; seluruh importer dan dependency tetap di root lockfile. Gitignore mencegah lockfile package muncul kembali. Tidak ada advisory, package, atau direktori source yang dikecualikan dari scan.
-- Gitleaks 8.24.3 menemukan enam fingerprint generic-api-key pada baris badge CircleCI template NestJS di riwayat README API. Nilainya dicocokkan persis dengan template resmi upstream. Referensi badge yang tidak dipakai dihapus dari source saat ini. [.gitleaksignore](./.gitleaksignore) hanya memuat enam fingerprint commit/file/rule/baris tersebut, tanpa pengecualian menyeluruh untuk README, environment, rule, atau commit baru.
-- [CI](./.github/workflows/ci.yml) mendapat preflight empat variabel dedicated Neon test. Kegagalan menyebut nama variabel yang kurang tanpa mencetak nilainya. Migrasi, schema check, integration test, concurrency, environment, dan pengaman production tetap wajib.
-- [README](./README.md) dan [panduan Neon](./NEON-TESTING.md) menjelaskan root lockfile serta konfigurasi GitHub yang harus diisi terpisah dari environment lokal. Negasi template pada [.gitignore](./.gitignore) dibatasi pada dua template root yang ditinjau.
+- Gitleaks 8.24.3 menemukan enam fingerprint generic-api-key pada baris badge CircleCI template NestJS di riwayat README API. Nilainya dicocokkan persis dengan template resmi upstream. Referensi badge yang tidak dipakai dihapus dari source saat ini. [.gitleaksignore](../../.gitleaksignore) hanya memuat enam fingerprint commit/file/rule/baris tersebut, tanpa pengecualian menyeluruh untuk README, environment, rule, atau commit baru.
+- [CI](../../.github/workflows/ci.yml) mendapat preflight empat variabel dedicated Neon test. Kegagalan menyebut nama variabel yang kurang tanpa mencetak nilainya. Migrasi, schema check, integration test, concurrency, environment, dan pengaman production tetap wajib.
+- [README](../../README.md) dan [panduan Neon](../../NEON-TESTING.md) menjelaskan root lockfile serta konfigurasi GitHub yang harus diisi terpisah dari environment lokal. Negasi template pada [.gitignore](../../.gitignore) dibatasi pada dua template root yang ditinjau.
 
 ### Bukti verifikasi perbaikan
 
@@ -140,7 +142,7 @@ Job quality-gate dan dependency-audit lulus pada GitHub. Job database-integratio
 - API deployments GitHub mengonfirmasi dua status failure pada environment hris-integration untuk head PR yang diperiksa. Deployment Preview berstatus success. Banner deployment gagal tidak membuktikan deployment Vercel gagal.
 - Dua puluh empat kasus git check-ignore lulus, termasuk secret, template root, template nested, lockfile package, root lockfile, migration, source, dan aset runtime. Audit kandidat Git menemukan 0 nilai secret lokal, 0 kandidat aset mentah, dan 0 file besar. git diff --check lulus.
 
-Run GitHub setelah perubahan ini, migrasi PostgreSQL nyata, schema reconciliation, dan integration test tetap belum terverifikasi. Ini bukan laporan bahwa semua check GitHub sudah hijau atau modul 0 selesai. Lihat konfigurasi yang perlu diisi pada [panduan CI Neon](./NEON-TESTING.md#konfigurasi-github-actions).
+Run GitHub setelah perubahan ini, migrasi PostgreSQL nyata, schema reconciliation, dan integration test tetap belum terverifikasi. Ini bukan laporan bahwa semua check GitHub sudah hijau atau modul 0 selesai. Lihat konfigurasi yang perlu diisi pada [panduan CI Neon](../../NEON-TESTING.md#konfigurasi-github-actions).
 
 ### Audit Anti-Slop untuk perbaikan CI
 

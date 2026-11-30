@@ -124,4 +124,4 @@ Developer yang memilih database lokal dapat memakai [compose.test.yml](./compose
 
 ## Status penerimaan
 
-Modul 0 belum selesai sampai migration PostgreSQL nyata, schema reconciliation, dan seluruh integration test berhasil. Ketiadaan Docker bukan blocker; ketiadaan dedicated Neon test yang lolos pengaman tetap blocker. Lihat [laporan perubahan](./NEON-VERIFICATION.md) untuk hasil sesi ini.
+Migrasi PostgreSQL nyata, schema reconciliation, dan integration test dedicated Neon telah lulus pada CI commit merge `78ffb7f` pada 30 November 2026. Lihat [status dan bukti penerimaan modul 0](./milestones/00-foundation/README.md). Pengujian database tetap wajib untuk perubahan berikutnya; Docker tetap opsional. [Riwayat verifikasi awal](./milestones/00-foundation/VERIFICATION-HISTORY.md) mempertahankan hasil pemeriksaan sebelum penerimaan.

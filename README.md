@@ -2,7 +2,7 @@
 
 HRIS multi-tenant StackPlus dengan frontend Next.js, API NestJS, dan database Neon PostgreSQL. Repository ini memuat fondasi autentikasi, pembatasan akses, kontrak API, dan pengujian untuk pengembangan modul HRIS berikutnya.
 
-**Status: modul 0 masih dalam verifikasi.** Build dan pengujian berbasis mock sudah lulus. Migrasi PostgreSQL nyata, schema reconciliation, dan integration test dedicated Neon belum lulus. Gunakan [laporan verifikasi](./NEON-VERIFICATION.md) sebagai catatan status, bukan asumsi bahwa proyek sudah siap dirilis.
+**Status: fondasi teknis modul 0 lulus CI pada 30 November 2026.** Migrasi, schema reconciliation, dan integration test dedicated Neon berhasil pada commit merge `78ffb7f`. Lihat [status dan bukti modul 0](./milestones/00-foundation/README.md). Migrasi database aplikasi existing tetap memerlukan peninjauan dan persetujuan terpisah.
 
 ## Stack
 
@@ -27,8 +27,11 @@ PostgreSQL Server lokal dan Docker tidak diperlukan untuk development atau quali
 | [packages/database](./packages/database/) | Prisma schema aktif, riwayat migrasi, kontrak bersama, dan pengaman database |
 | [scripts](./scripts/) | Runner migrasi/integration dan regression test environment |
 | [.github/workflows](./.github/workflows/) | Quality gate, security scan, dan validasi Docker opsional |
+| [milestones](./milestones/README.md) | Status, catatan implementasi, dan riwayat verifikasi per milestone |
 
 Schema aktif hanya [packages/database/prisma/schema.prisma](./packages/database/prisma/schema.prisma). Source logo yang dipakai aplikasi tersedia di [apps/web/public](./apps/web/public/).
+
+Laporan fase 0 berada di [milestones/00-foundation](./milestones/00-foundation/README.md). Log, audit mentah, alat, dan snapshot lokal disimpan di `artifacts/milestones/00-foundation/` yang diabaikan Git. Root mempertahankan konfigurasi workspace, PRD, acuan desain, serta panduan Neon yang dirujuk aturan arsitektur.
 
 Seluruh package berbagi [pnpm-lock.yaml root](./pnpm-lock.yaml). Jalankan instalasi dari root workspace; jangan membuat atau mengunggah lockfile terpisah di apps atau packages.
 
@@ -79,7 +82,7 @@ pnpm db:migrate
 pnpm db:check
 ```
 
-Runner memakai Prisma migrate deploy melalui DIRECT_URL. Detail operasi, data lama, dan batas cakupan ada di [FOUNDATION.md](./FOUNDATION.md) dan [NEON-TESTING.md](./NEON-TESTING.md).
+Runner memakai Prisma migrate deploy melalui DIRECT_URL. Detail operasi, data lama, dan batas cakupan ada di [catatan implementasi](./milestones/00-foundation/IMPLEMENTATION.md) dan [NEON-TESTING.md](./NEON-TESTING.md).
 
 ## Dedicated Neon test
 
@@ -148,6 +151,8 @@ Browser test memakai build frontend production pada port 3100. Pada Windows, Edg
 - Variables: TEST_DATABASE_TARGET dan PROTECTED_DATABASE_TARGETS.
 
 [Security workflow](./.github/workflows/security.yml) mempertahankan audit dependency, Gitleaks native, dan Trivy filesystem. [Docker workflow](./.github/workflows/docker-optional.yml) hanya dipicu manual dan bukan gate wajib untuk deployment tanpa Docker.
+
+Jumlah check bergantung pada event. Push setelah merge menjalankan dua job Quality gate dan status deployment Vercel. Tiga job Security scans dipicu oleh PR ke main, jadwal mingguan, atau pemicu manual; workflow ini tidak dipicu oleh push. Typecheck, lint, unit/HTTP test, pengaman database, build, dan browser test adalah langkah dalam job quality-gate, bukan check terpisah.
 
 Jika database-integration gagal, periksa konfigurasi environment GitHub terlebih dahulu. File environment lokal tidak diunggah dan tidak otomatis tersedia pada runner. Ikuti [langkah konfigurasi dan diagnosis CI](./NEON-TESTING.md#konfigurasi-github-actions). Job tetap gagal jika konfigurasi test belum lengkap; jangan mengisi URL production untuk meloloskannya.
 
