@@ -78,6 +78,8 @@ blob-report/
 **/playwright/.auth/
 *.log
 .m0-*
+/artifacts/
+/milestones/*/PR-DRAFT.md
 
 # Editor, temporary, and lockfile backup files
 .vscode/

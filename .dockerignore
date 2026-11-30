@@ -10,3 +10,6 @@
 **/playwright-report
 .codebase-memory
 *.log
+/artifacts/
+/.m0-*
+/milestones/*/PR-DRAFT.md

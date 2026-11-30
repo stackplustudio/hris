@@ -1,10 +1,12 @@
 # Fondasi teknis HRIS, modul 0
 
-Panduan ini menjelaskan perubahan dan operasi modul 0. Aturan arsitektur tetap merujuk pada [docs/](./docs/), kebutuhan produk pada [PRD.md](./PRD.md), dan desain pada [DESIGN.md](./DESIGN.md). Panduan ini tidak menggantikan ketiganya.
+Catatan implementasi fondasi. Lihat [status penerimaan terbaru](./README.md); bagian verifikasi awal di bawah merekam hasil saat implementasi. Jalankan seluruh perintah dari root workspace.
+
+Panduan ini menjelaskan perubahan dan operasi modul 0. Aturan arsitektur tetap merujuk pada [docs/](../../docs/), kebutuhan produk pada [PRD.md](../../PRD.md), dan desain pada [DESIGN.md](../../DESIGN.md). Panduan ini tidak menggantikan ketiganya.
 
 ## Kontrak yang berlaku
 
-- Schema aktif hanya [packages/database/prisma/schema.prisma](./packages/database/prisma/schema.prisma). Schema dan PrismaService duplikat pada API telah dihapus.
+- Schema aktif hanya [packages/database/prisma/schema.prisma](../../packages/database/prisma/schema.prisma). Schema dan PrismaService duplikat pada API telah dihapus.
 - Prisma tetap versi 5; runtime API memakai paket database yang sudah dikompilasi. Build paket tersebut mendahului build, typecheck, dan pengujian API.
 - Paket langganan memakai `PRO`. Enum status klaim menyimpan `WAITING_MANAGER_APPROVAL`; modul klaim belum dibangun.
 - Enam peran adalah `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR_ADMIN`, `FINANCE_ADMIN`, `MANAGER`, dan `EMPLOYEE`. Prisma memetakan `HR_ADMIN` ke nilai database lama `HR_STAFF`, sehingga data lama tidak perlu diganti secara destruktif.
@@ -27,12 +29,12 @@ Perubahan peran memakai `PATCH /users/:id/role`, khusus Company Admin. Target ha
 
 ## Migrasi dan data lama
 
-Jangan mengubah migrasi historis [20260715103121_init_user_table](./packages/database/prisma/migrations/20260715103121_init_user_table/migration.sql). Model LegacyCoreUser mempertahankan tabel `User` historis, tetapi autentikasi tidak menggunakannya. Akun historis tidak otomatis menjadi akun HRIS atau admin platform.
+Jangan mengubah migrasi historis [20260715103121_init_user_table](../../packages/database/prisma/migrations/20260715103121_init_user_table/migration.sql). Model LegacyCoreUser mempertahankan tabel `User` historis, tetapi autentikasi tidak menggunakannya. Akun historis tidak otomatis menjadi akun HRIS atau admin platform.
 
 Dua migrasi baru memiliki tujuan berbeda:
 
-1. [Rekonsiliasi HRIS v1](./packages/database/prisma/migrations/20261128000100_reconcile_hris_v1/migration.sql) menambahkan struktur HRIS yang sebelumnya tidak tercatat dalam riwayat migrasi.
-2. [Secure foundation](./packages/database/prisma/migrations/20261128000200_secure_foundation/migration.sql) menambahkan sesi, kode pemulihan, timestamp, soft delete, index, foreign key tenant gabungan, dan kolom integer Rupiah. Migrasi ini memakai transaksi dan menolak data ambigu.
+1. [Rekonsiliasi HRIS v1](../../packages/database/prisma/migrations/20261128000100_reconcile_hris_v1/migration.sql) menambahkan struktur HRIS yang sebelumnya tidak tercatat dalam riwayat migrasi.
+2. [Secure foundation](../../packages/database/prisma/migrations/20261128000200_secure_foundation/migration.sql) menambahkan sesi, kode pemulihan, timestamp, soft delete, index, foreign key tenant gabungan, dan kolom integer Rupiah. Migrasi ini memakai transaksi dan menolak data ambigu.
 
 Migrasi kedua memetakan plan lama `GROWTH` menjadi `PRO`, menormalkan email, serta menyalin nilai uang lama yang berupa integer aman ke BigInt. Nilai pecahan, non-finite, integer di luar batas presisi Float, plan tidak dikenal, email hasil normalisasi yang bentrok, dan relasi lintas tenant memerlukan peninjauan data sebelum migrasi dapat berhasil.
 
@@ -42,7 +44,7 @@ Kolom plan dan uang lama dipertahankan untuk fase expand. Kolom uang Float bukan
 
 Keputusan 29 November 2026 mengganti prasyarat PostgreSQL lokal dengan Neon cloud. Server PostgreSQL lokal dan Docker tidak wajib. File root .env memuat aplikasi, sedangkan .env.test hanya memuat URL dan identitas Neon test khusus. File lama apps/api/.env dipertahankan.
 
-Ikuti [panduan Neon dan test tanpa Docker](./NEON-TESTING.md). Runner menolak penggunaan URL aplikasi sebagai fallback test, endpoint production yang dilindungi, role administratif, dan identitas server yang tidak sesuai. Migrasi aplikasi memerlukan DB_MIGRATION_TARGET yang sudah ditinjau.
+Ikuti [panduan Neon dan test tanpa Docker](../../NEON-TESTING.md). Runner menolak penggunaan URL aplikasi sebagai fallback test, endpoint production yang dilindungi, role administratif, dan identitas server yang tidak sesuai. Migrasi aplikasi memerlukan DB_MIGRATION_TARGET yang sudah ditinjau.
 
 ```powershell
 pnpm db:validate
@@ -65,7 +67,7 @@ Belum ada database deployment yang dimigrasi oleh pekerjaan ini. Sebelum menerap
 5. Tinjau email bentrok, data uang, dan relasi lintas tenant. Migrasi tidak menghapus atau membulatkan data bermasalah secara otomatis.
 6. Jalankan migrasi di salinan database, cek hasil diff dan integrity test, lalu jadwalkan deployment dengan kredensial dan backup yang disetujui.
 
-Seluruh sesi JWT lama akan meminta login ulang karena token baru harus terikat ke AuthSession. Isi konfigurasi wajib sesuai [.env.example](./.env.example) dan [registry environment](./docs/env-and-secrets.md). Secret access dan refresh harus acak, berbeda, serta minimal 32 karakter. Pembaruan strategi Neon membuat .env root dari koneksi lama dan mempertahankan apps/api/.env; rincian ada di NEON-TESTING.md.
+Seluruh sesi JWT lama akan meminta login ulang karena token baru harus terikat ke AuthSession. Isi konfigurasi wajib sesuai [.env.example](../../.env.example) dan [registry environment](../../docs/env-and-secrets.md). Secret access dan refresh harus acak, berbeda, serta minimal 32 karakter. Pembaruan strategi Neon membuat .env root dari koneksi lama dan mempertahankan apps/api/.env; rincian ada di NEON-TESTING.md.
 
 ## Menjalankan quality gate
 
@@ -98,9 +100,9 @@ $env:PLAYWRIGHT_EXECUTABLE_PATH='C:/Program Files (x86)/Microsoft/Edge/Applicati
 pnpm --filter web test:e2e
 ```
 
-Screenshot berada di [apps/web/test-results/](./apps/web/test-results/), dan report di [apps/web/playwright-report/](./apps/web/playwright-report/). Keduanya diabaikan Git. Workflow [CI](./.github/workflows/ci.yml) menyediakan PostgreSQL test, memeriksa drift migrasi, menjalankan gate, dan menyimpan bukti pengujian. Workflow [security](./.github/workflows/security.yml) menyiapkan audit dependency, Gitleaks, dan Trivy. Workflow belum dijalankan di GitHub pada sesi ini.
+Screenshot berada di [apps/web/test-results/](../../apps/web/test-results/), dan report di [apps/web/playwright-report/](../../apps/web/playwright-report/). Keduanya diabaikan Git. Workflow [CI](../../.github/workflows/ci.yml) menyediakan PostgreSQL test, memeriksa drift migrasi, menjalankan gate, dan menyimpan bukti pengujian. Workflow [security](../../.github/workflows/security.yml) menyiapkan audit dependency, Gitleaks, dan Trivy. Workflow belum dijalankan di GitHub pada sesi ini.
 
-Dependency rentan yang terdampak ditangani melalui pembaruan Next.js 16.4.1, Axios, shadcn yang hanya diperlukan saat build, pembuangan dependency tidak terpakai, dan override transitif dalam major yang sama. Override tercatat pada [package.json](./package.json); tinjau kembali bila upstream sudah memperbaiki resolusinya. Temuan moderate tetap dicatat pada laporan, bukan disembunyikan melalui pengecualian audit.
+Dependency rentan yang terdampak ditangani melalui pembaruan Next.js 16.4.1, Axios, shadcn yang hanya diperlukan saat build, pembuangan dependency tidak terpakai, dan override transitif dalam major yang sama. Override tercatat pada [package.json](../../package.json); tinjau kembali bila upstream sudah memperbaiki resolusinya. Temuan moderate tetap dicatat pada laporan, bukan disembunyikan melalui pengecualian audit.
 
 ## Batas cakupan dan pekerjaan lanjutan
 
@@ -108,6 +110,6 @@ Dependency rentan yang terdampak ditangani melalui pembaruan Next.js 16.4.1, Axi
 - Generator payroll lama yang menebak gaji dari jabatan dinonaktifkan dengan `PAYROLL_ENGINE_NOT_READY`. Payroll memerlukan sumber gaji sah dan mesin perhitungan pada modulnya sendiri.
 - Unggah dokumen karyawan yang sebelumnya hanya menyimpan nama file pada browser tidak lagi mengklaim file tersimpan. Penyimpanan dokumen menunggu modul karyawan.
 - Endpoint RBAC enam peran tersedia; workspace khusus seluruh peran dan pengelolaan akun melalui UI menunggu modul berikutnya.
-- Bootstrap admin lokal bersifat satu kali melalui [bootstrap-admin.ts](./packages/database/prisma/bootstrap-admin.ts), membutuhkan variabel registry sementara dan menolak akun existing. Skrip tidak membuat akun contoh dan tidak menerima target database remote.
+- Bootstrap admin lokal bersifat satu kali melalui [bootstrap-admin.ts](../../packages/database/prisma/bootstrap-admin.ts), membutuhkan variabel registry sementara dan menolak akun existing. Skrip tidak membuat akun contoh dan tidak menerima target database remote.
 - Daftar frontend existing mempertahankan pemuatan halaman secara terbatas, maksimal 100 halaman dengan 100 baris per request. Ekspor menolak hasil parsial. Pagination UI dan ekspor server untuk volume besar perlu ditangani pada modul terkait.
 - Status selesai penuh modul 0 memerlukan penerapan migrasi PostgreSQL nyata, schema reconciliation, dan integration test Neon. Build/scan container opsional untuk deployment tanpa Docker. Hasil mock atau build tidak membuktikan validasi PostgreSQL tersebut.
