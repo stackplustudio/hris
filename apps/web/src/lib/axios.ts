@@ -27,7 +27,12 @@ api.interceptors.response.use(
         refreshRequest ??= api.post('/auth/refresh', {}).then(() => undefined).finally(() => { refreshRequest = null; });
         await refreshRequest;
         return await api.request(config);
-      } catch { return Promise.reject(error); }
+      } catch (refreshError) {
+        if (axios.isAxiosError(refreshError) && refreshError.response?.status === 401 && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('hris:session-expired'));
+        }
+        return Promise.reject(error);
+      }
     }
     if (error.response) {
       const body = error.response.data as { code?: string } | undefined;

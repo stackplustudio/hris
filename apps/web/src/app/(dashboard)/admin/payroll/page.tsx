@@ -79,14 +79,14 @@ export default function AdminPayrollPage() {
             Kelola kalkulasi gaji periode {new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date())}
           </p>
         </div>
-        <button 
+        {(session?.role === 'COMPANY_ADMIN' || session?.role === 'HR_ADMIN') && <button
           onClick={handleGeneratePayroll}
           disabled={isProcessing}
           className="bg-brand-primary hover:bg-brand-primary-dark text-white px-5 py-2.5 rounded-lg font-medium text-sm transition-colors duration-150 ease-standard shadow-xs disabled:opacity-50 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
         >
           <Calculator aria-hidden="true" size={16} />
           <span>{isProcessing ? 'Menghitung…' : 'Hitung Payroll Bulan Ini'}</span>
-        </button>
+        </button>}
       </div>
 
       {/* Tabel Data Payroll */}

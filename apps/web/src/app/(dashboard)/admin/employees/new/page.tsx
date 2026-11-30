@@ -34,7 +34,7 @@ export default function NewEmployeePage() {
       });
 
       toast.success('Karyawan berhasil didaftarkan dan akun portal aktif.');
-      router.push('/admin/employees');
+      router.push('/dashboard/employees');
     } catch (error: unknown) {
       let message = 'Gagal menambahkan karyawan';
       if (axios.isAxiosError(error) && error.response?.data?.message) {
@@ -56,7 +56,7 @@ export default function NewEmployeePage() {
           <p className="text-sm text-brand-ink-muted">Buat profil kerja dan password sementara untuk akses portal.</p>
         </div>
         <Link 
-          href="/admin/employees" 
+          href="/dashboard/employees"
           className="px-4 py-2 bg-brand-surface hover:bg-brand-surface-alt text-brand-ink font-medium rounded-lg border border-brand-line-strong transition-colors duration-150 ease-standard text-xs flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
         >
           <ArrowLeft aria-hidden="true" size={14} />

@@ -27,7 +27,8 @@ test('login layout, keyboard focus, password visibility and failure state',async
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('type','text');
   await page.getByRole('button',{name:'Masuk',exact:true}).click();
-  await expect(page.getByText('Email atau password tidak sesuai. Periksa kembali isian Anda.')).toBeVisible();
+  await expect(page.locator('#login-error')).toHaveText('Email atau password tidak sesuai. Periksa kembali isian Anda.');
+  await expect(page.locator('#login-error')).toBeFocused();
   await expect(page.getByRole('button',{name:'Masuk',exact:true})).toBeEnabled();
   expect(await page.evaluate(()=>localStorage.getItem('token'))).toBeNull();
   await page.screenshot({path:info.outputPath('login.png'),fullPage:true});
@@ -39,7 +40,7 @@ test('password recovery requires a one-time code and reports success',async({pag
   await assertFits(page);
   await page.getByLabel('Kode pemulihan').fill('a'.repeat(64));
   await page.getByLabel('Password baru',{exact:true}).fill('Unique-password!123');
-  await page.getByLabel(/Konfirmasi/).fill('Unique-password!123');
+  await page.getByLabel('Konfirmasi password baru', { exact: true }).fill('Unique-password!123');
   await page.screenshot({path:info.outputPath('password-recovery.png'),fullPage:true});
   await page.getByRole('button',{name:/Perbarui|Simpan|Reset/}).click();
   await expect(page.getByRole('heading',{name:'Password diperbarui'})).toBeVisible();
@@ -52,12 +53,12 @@ test('mandatory password change validates confirmation and clears the session fl
   await page.goto('/change-password');
   await expect(page.getByRole('heading',{name:'Perbarui password'})).toBeVisible();
   await assertFits(page);
-  await page.getByLabel('Password saat ini').fill('Temporary-password!123');
+  await page.getByLabel('Password saat ini', { exact: true }).fill('Temporary-password!123');
   await page.getByLabel('Password baru',{exact:true}).fill('Unique-password!123');
-  await page.getByLabel('Konfirmasi password baru').fill('Mismatch-password!123');
+  await page.getByLabel('Konfirmasi password baru', { exact: true }).fill('Mismatch-password!123');
   await page.getByRole('button',{name:'Simpan password baru'}).click();
   await expect(page.locator('main').getByRole('alert')).toHaveText('Konfirmasi password belum sesuai.');
-  await page.getByLabel('Konfirmasi password baru').fill('Unique-password!123');
+  await page.getByLabel('Konfirmasi password baru', { exact: true }).fill('Unique-password!123');
   await page.screenshot({path:info.outputPath('change-password.png'),fullPage:true});
   await page.getByRole('button',{name:'Simpan password baru'}).click();
   await expect(page).toHaveURL(/\/login$/);

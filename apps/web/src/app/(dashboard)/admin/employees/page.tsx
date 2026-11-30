@@ -195,7 +195,7 @@ export default function AdminEmployeesPage() {
           </button>
 
           <Link
-            href="/admin/employees/new"
+            href="/dashboard/employees/new"
             className="px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-white font-medium rounded-lg text-sm transition-colors duration-150 ease-standard flex items-center gap-2 shadow-xs focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
           >
             <UserPlus aria-hidden="true" size={16} />
