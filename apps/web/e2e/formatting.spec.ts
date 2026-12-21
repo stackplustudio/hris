@@ -37,6 +37,11 @@ test('auth token colors meet text and control contrast requirements', () => {
     ['primary-foreground', 'brand-primary-dark', 4.5],
     ['danger-dark', 'brand-surface', 4.5],
     ['brand-line-strong', 'brand-surface', 3],
+    ['brand-line-strong', 'brand-background', 3],
+    ['brand-primary-dark', 'brand-primary-soft', 4.5],
+    ['brand-ink-muted', 'brand-surface-alt', 4.5],
+    ['danger-dark', 'danger-soft', 4.5],
+    ['brand-primary', 'brand-surface', 3],
   ];
   for (const [foreground, background, minimum] of pairs) {
     expect(tokens[foreground], foreground).toBeTruthy();

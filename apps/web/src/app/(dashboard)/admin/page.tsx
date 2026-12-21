@@ -16,6 +16,8 @@ import {
 import { api } from '@/lib/axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
+import { Button } from '@/components/ui/button';
+import { getErrorMessage } from '@/lib/error-messages';
 
 interface AuditLogItem {
   id: string;
@@ -45,16 +47,21 @@ export default function AdminDashboardPage() {
     recentAuditLogs: [],
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     const fetchStats = async () => {
       const tenantId = session?.tenant?.id;
       if (!tenantId) return;
+      setIsLoading(true);
+      setFailure(null);
 
       try {
         const res = await api.get(`/dashboard/summary?tenantId=${tenantId}`);
         setStats(res.data);
-      } catch {
+      } catch (error) {
+        setFailure(getErrorMessage(error));
         toast.error('Gagal memuat ringkasan dasbor');
       } finally {
         setIsLoading(false);
@@ -62,15 +69,15 @@ export default function AdminDashboardPage() {
     };
 
     if (!authLoading) fetchStats();
-  }, [session, authLoading]);
+  }, [session, authLoading, revision]);
 
   if (authLoading) return null;
+  if (failure) return <section className="space-y-4"><h1 className="text-2xl font-semibold">Ringkasan perusahaan gagal dimuat</h1><p role="alert" className="text-sm text-danger-dark">{failure}</p><Button variant="outline" className="min-h-11" onClick={() => setRevision(value => value + 1)}>Muat ulang ringkasan</Button></section>;
 
   const tenantName = session?.tenant?.name || 'StackPlus Studio';
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-8">
-      {/* HEADER SECTION */}
       <div className="bg-brand-surface border border-brand-line p-6 md:p-8 rounded-xl shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl md:text-3xl font-bold text-brand-ink-dark tracking-tight">
@@ -93,9 +100,7 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* STATISTIC CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* Total Karyawan */}
         <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-brand-ink-muted">Total Karyawan</span>
@@ -108,7 +113,6 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        {/* Hadir Hari Ini */}
         <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-brand-ink-muted">Hadir Hari Ini</span>
@@ -121,7 +125,6 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        {/* Cuti Pending */}
         <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-brand-ink-muted">Cuti Pending</span>
@@ -135,9 +138,7 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* QUICK ACTIONS & RINGKASAN PRESENSI */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Ringkasan Presensi Hari Ini */}
         <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs space-y-4">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold text-brand-ink-dark">Rincian Presensi Hari Ini</h2>
@@ -171,7 +172,6 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Pintasan Aksi Cepat */}
         <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs space-y-4">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold text-brand-ink-dark">Aksi Cepat</h2>
@@ -180,7 +180,7 @@ export default function AdminDashboardPage() {
 
           <div className="grid grid-cols-2 gap-3 pt-1">
             <Link
-              href="/admin/employees/new"
+              href="/dashboard/employees/new"
               className="p-4 bg-brand-surface-alt hover:bg-brand-line text-brand-ink-dark rounded-lg border border-brand-line font-medium text-sm transition-colors duration-150 ease-standard text-center flex flex-col items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
             >
               <UserPlus aria-hidden="true" size={20} strokeWidth={1.8} className="text-brand-primary" />
@@ -188,7 +188,7 @@ export default function AdminDashboardPage() {
             </Link>
 
             <Link
-              href="/admin/leaves"
+              href="/dashboard/leaves"
               className="p-4 bg-brand-surface-alt hover:bg-brand-line text-brand-ink-dark rounded-lg border border-brand-line font-medium text-sm transition-colors duration-150 ease-standard text-center flex flex-col items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
             >
               <CalendarCheck2 aria-hidden="true" size={20} strokeWidth={1.8} className="text-brand-primary" />
@@ -196,7 +196,7 @@ export default function AdminDashboardPage() {
             </Link>
 
             <Link
-              href="/admin/payroll"
+              href="/dashboard/payroll"
               className="p-4 bg-brand-surface-alt hover:bg-brand-line text-brand-ink-dark rounded-lg border border-brand-line font-medium text-sm transition-colors duration-150 ease-standard text-center flex flex-col items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
             >
               <WalletCards aria-hidden="true" size={20} strokeWidth={1.8} className="text-brand-primary" />
@@ -204,7 +204,7 @@ export default function AdminDashboardPage() {
             </Link>
 
             <Link
-              href="/admin/reports"
+              href="/dashboard/reports"
               className="p-4 bg-brand-surface-alt hover:bg-brand-line text-brand-ink-dark rounded-lg border border-brand-line font-medium text-sm transition-colors duration-150 ease-standard text-center flex flex-col items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
             >
               <FileSpreadsheet aria-hidden="true" size={20} strokeWidth={1.8} className="text-brand-primary" />
@@ -214,16 +214,12 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* AUDIT LOG AKTIVITAS */}
       <div className="bg-brand-surface border border-brand-line p-6 rounded-xl shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
           <div className="space-y-0.5">
             <h2 className="text-lg font-semibold text-brand-ink-dark">Riwayat Aktivitas dan Audit Log</h2>
-            <p className="text-xs text-brand-ink-muted">Jejak kepatuhan dan audit trail operasional sistem</p>
+            <p className="text-xs text-brand-ink-muted">Perubahan data yang tercatat pada perusahaan Anda.</p>
           </div>
-          <span className="self-start sm:self-auto px-2.5 py-1 bg-brand-primary-soft text-brand-primary border border-brand-primary/20 text-xs font-medium rounded-full">
-            Aliran langsung
-          </span>
         </div>
 
         {(!stats.recentAuditLogs || stats.recentAuditLogs.length === 0) ? (

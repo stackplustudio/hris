@@ -4,6 +4,18 @@ HRIS multi-tenant StackPlus dengan frontend Next.js, API NestJS, dan database Ne
 
 **Status: fondasi teknis modul 0 lulus CI pada 30 November 2026.** Migrasi, schema reconciliation, dan integration test dedicated Neon berhasil pada commit merge `78ffb7f`. Lihat [status dan bukti modul 0](./milestones/00-foundation/README.md). Migrasi database aplikasi existing tetap memerlukan peninjauan dan persetujuan terpisah.
 
+**Modul 1: fondasi UI dan autentikasi sudah diimplementasikan dan diverifikasi lokal.** Shell Admin, ESS, dan Super Admin memakai rute kanonis sesuai enam peran. Login, recovery berkode, penerbitan kode oleh Company Admin, penggantian password wajib, dan pengelolaan sesi memakai API existing. Lihat [hasil dan batas modul 1](./milestones/01-ui-authentication/README.md).
+
+| Peran | Rute masuk |
+|---|---|
+| SUPER_ADMIN | /superadmin |
+| COMPANY_ADMIN, HR_ADMIN | /dashboard |
+| FINANCE_ADMIN | /dashboard/payroll |
+| MANAGER | /dashboard/team |
+| EMPLOYEE | /portal |
+
+Rute /admin dan /employee tetap menjadi alias. Company Admin dapat membuka /dashboard/access untuk membuat kode pemulihan akun dengan konfirmasi password. Pemulihan tidak mengirim email otomatis. Halaman bisnis existing dipertahankan untuk rebuild per milestone berikutnya.
+
 ## Stack
 
 | Bagian | Teknologi |

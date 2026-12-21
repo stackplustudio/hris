@@ -31,7 +31,7 @@ export default function MobileMarketingNav() {
         aria-controls="mobile-site-navigation"
         aria-expanded={isOpen}
         aria-label={isOpen ? "Tutup navigasi" : "Buka navigasi utama"}
-        className="hris-marketing-menu-toggle focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-50"
+        className="hris-marketing-menu-toggle active:scale-[0.98] disabled:opacity-50"
         onClick={() => setIsOpen((open) => !open)}
         type="button"
       >
@@ -48,17 +48,27 @@ export default function MobileMarketingNav() {
           id="mobile-site-navigation"
           role="navigation"
         >
-          <a className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="#features" onClick={closeMenu}>
-            Fitur
+          <a href="#modules" onClick={closeMenu}>
+            Modul
           </a>
-          <a className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="#pricing" onClick={closeMenu}>
+          <a href="#roles" onClick={closeMenu}>
+            Peran Tim
+          </a>
+          <a href="#pricing" onClick={closeMenu}>
             Harga
           </a>
-          <a className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="#about" onClick={closeMenu}>
+          <a href="#about" onClick={closeMenu}>
             Tentang Kami
           </a>
-          <Link className="focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:bg-brand-surface-alt" href="/login" onClick={closeMenu}>
+          <Link href="/login" onClick={closeMenu}>
             Masuk
+          </Link>
+          <Link
+            href="/register"
+            onClick={closeMenu}
+            className="mt-1 bg-brand-primary text-white justify-center font-semibold"
+          >
+            Coba Gratis 14 Hari
           </Link>
         </div>
       )}
