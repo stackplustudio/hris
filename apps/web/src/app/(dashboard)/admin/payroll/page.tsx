@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Calculator, FileText, Printer } from 'lucide-react';
+import { Calculator, CheckCircle2, Download, FileText, Printer } from 'lucide-react';
 import { api, getAllPages } from '@/lib/axios';
 import { formatRupiah } from '@/lib/money';
 import toast from 'react-hot-toast';
@@ -10,8 +10,14 @@ import { useAuth } from '@/hooks/useAuth';
 interface PayrollItem {
   id: string;
   period: string;
+  periodMonth?: number;
+  periodYear?: number;
   basicSalary: string | number;
   allowance: string | number;
+  overtimePayRupiah?: string | number;
+  bpjsKesehatanEmpRupiah?: string | number;
+  bpjsTkEmpRupiah?: string | number;
+  pph21AmountRupiah?: string | number;
   deduction: string | number;
   netSalary: string | number;
   status: string;
@@ -67,6 +73,52 @@ export default function AdminPayrollPage() {
     window.print();
   };
 
+  const handleApproveCompany = async (id: string) => {
+    try {
+      await api.patch(`/payroll/${id}/approve`, {});
+      toast.success('Payroll disetujui dan dikunci untuk Finance.');
+      fetchPayrolls();
+    } catch {
+      toast.error('Gagal menyetujui payroll.');
+    }
+  };
+
+  const handleValidateFinance = async (id: string) => {
+    try {
+      await api.patch(`/payroll/${id}/validate-finance`, {});
+      toast.success('Pencairan divalidasi dan slip gaji diterbitkan.');
+      fetchPayrolls();
+    } catch {
+      toast.error('Gagal memvalidasi pencairan payroll.');
+    }
+  };
+
+  const handleExportBank = async (format: 'CSV_UNIVERSAL' | 'BCA_PAYROLL' | 'MANDIRI_MCM') => {
+    const now = new Date();
+    const periodMonth = now.getUTCMonth() + 1;
+    const periodYear = now.getUTCFullYear();
+    try {
+      const res = await api.get('/payroll/export-bank', {
+        params: { format, periodMonth, periodYear },
+      });
+      const payload = res.data?.data;
+      if (!payload?.content) {
+        toast.error('Tidak ada data payroll yang disetujui untuk diekspor.');
+        return;
+      }
+      const blob = new Blob([payload.content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = payload.filename || 'payroll-export.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Ekspor ${payload.rowCount} baris berhasil.`);
+    } catch {
+      toast.error('Gagal mengekspor data transfer bank.');
+    }
+  };
+
   if (loading) return null;
 
   return (
@@ -79,14 +131,36 @@ export default function AdminPayrollPage() {
             Kelola kalkulasi gaji periode {new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date())}
           </p>
         </div>
-        {(session?.role === 'COMPANY_ADMIN' || session?.role === 'HR_ADMIN') && <button
-          onClick={handleGeneratePayroll}
-          disabled={isProcessing}
-          className="bg-brand-primary hover:bg-brand-primary-dark text-white px-5 py-2.5 rounded-lg font-medium text-sm transition-colors duration-150 ease-standard shadow-xs disabled:opacity-50 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
-        >
-          <Calculator aria-hidden="true" size={16} />
-          <span>{isProcessing ? 'Menghitung…' : 'Hitung Payroll Bulan Ini'}</span>
-        </button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {(session?.role === 'COMPANY_ADMIN' || session?.role === 'FINANCE_ADMIN') && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleExportBank('BCA_PAYROLL')}
+                className="min-h-11 px-3 py-2 bg-brand-surface hover:bg-brand-surface-alt text-brand-ink border border-brand-line-strong rounded-lg font-medium text-xs flex items-center gap-1.5"
+              >
+                <Download aria-hidden="true" size={14} />
+                <span>Ekspor BCA</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportBank('MANDIRI_MCM')}
+                className="min-h-11 px-3 py-2 bg-brand-surface hover:bg-brand-surface-alt text-brand-ink border border-brand-line-strong rounded-lg font-medium text-xs flex items-center gap-1.5"
+              >
+                <Download aria-hidden="true" size={14} />
+                <span>Ekspor Mandiri</span>
+              </button>
+            </>
+          )}
+          {(session?.role === 'COMPANY_ADMIN' || session?.role === 'HR_ADMIN') && <button
+            onClick={handleGeneratePayroll}
+            disabled={isProcessing}
+            className="min-h-11 bg-brand-primary hover:bg-brand-primary-dark text-white px-5 py-2.5 rounded-lg font-medium text-sm transition-colors duration-150 ease-standard shadow-xs disabled:opacity-50 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
+          >
+            <Calculator aria-hidden="true" size={16} />
+            <span>{isProcessing ? 'Menghitung…' : 'Hitung Payroll Bulan Ini'}</span>
+          </button>}
+        </div>
       </div>
 
       {/* Tabel Data Payroll */}
@@ -123,19 +197,45 @@ export default function AdminPayrollPage() {
                   <td className="p-4 font-semibold text-brand-primary tabular-nums">{formatRupiah(pay.netSalary)}</td>
                   <td className="p-4">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${
-                      pay.status === 'PAID' ? 'bg-success-soft text-success border border-success/30' : 'bg-warning-soft text-warning border border-warning/30'
+                      pay.status === 'PAID'
+                        ? 'bg-success-soft text-success border border-success/30'
+                        : pay.status === 'APPROVED'
+                          ? 'bg-info-soft text-info border border-info/30'
+                          : 'bg-warning-soft text-warning border border-warning/30'
                     }`}>
-                      {pay.status === 'PAID' ? 'Lunas' : 'Draf'}
+                      {pay.status === 'PAID' ? 'Lunas' : pay.status === 'APPROVED' ? 'Disetujui' : 'Draf'}
                     </span>
                   </td>
                   <td className="p-4 text-center">
-                    <button
-                      onClick={() => setSelectedSlip(pay)}
-                      className="px-3 py-1.5 bg-brand-surface hover:bg-brand-surface-alt text-brand-primary font-medium rounded-md border border-brand-line-strong transition-colors duration-150 ease-standard text-xs inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
-                    >
-                      <FileText aria-hidden="true" size={14} />
-                      <span>Slip Gaji (PDF)</span>
-                    </button>
+                    <div className="inline-flex flex-wrap items-center justify-center gap-2">
+                      {pay.status === 'DRAFT' && session?.role === 'COMPANY_ADMIN' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleApproveCompany(pay.id)}
+                          className="min-h-11 px-3 py-1.5 bg-brand-primary hover:bg-brand-primary-dark text-white font-medium rounded-md text-xs inline-flex items-center gap-1"
+                        >
+                          <CheckCircle2 aria-hidden="true" size={14} />
+                          <span>Setujui</span>
+                        </button>
+                      )}
+                      {pay.status === 'APPROVED' && (session?.role === 'FINANCE_ADMIN' || session?.role === 'COMPANY_ADMIN') && (
+                        <button
+                          type="button"
+                          onClick={() => void handleValidateFinance(pay.id)}
+                          className="min-h-11 px-3 py-1.5 bg-success text-white font-medium rounded-md text-xs inline-flex items-center gap-1"
+                        >
+                          <CheckCircle2 aria-hidden="true" size={14} />
+                          <span>Validasi Finance</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setSelectedSlip(pay)}
+                        className="min-h-11 px-3 py-1.5 bg-brand-surface hover:bg-brand-surface-alt text-brand-primary font-medium rounded-md border border-brand-line-strong transition-colors duration-150 ease-standard text-xs inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-brand-primary focus-visible:outline-offset-2 active:scale-[0.98]"
+                      >
+                        <FileText aria-hidden="true" size={14} />
+                        <span>Slip Gaji (PDF)</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -192,11 +292,25 @@ export default function AdminPayrollPage() {
                   <span className="font-medium text-brand-ink tabular-nums">{formatRupiah(selectedSlip.basicSalary)}</span>
                 </div>
                 <div className="flex justify-between">
+                  <span className="text-brand-ink-muted">Upah Lembur (PP 35/2021)</span>
+                  <span className="font-medium text-success tabular-nums">+{formatRupiah(selectedSlip.overtimePayRupiah ?? 0)}</span>
+                </div>
+                <div className="flex justify-between">
                   <span className="text-brand-ink-muted">Tunjangan Operasional (Allowance)</span>
                   <span className="font-medium text-success tabular-nums">+{formatRupiah(selectedSlip.allowance)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-brand-ink-muted">Potongan (Deduction)</span>
+                  <span className="text-brand-ink-muted">BPJS Kesehatan &amp; TK (Karyawan)</span>
+                  <span className="font-medium text-danger-dark tabular-nums">
+                    -{formatRupiah(Number(selectedSlip.bpjsKesehatanEmpRupiah ?? 0) + Number(selectedSlip.bpjsTkEmpRupiah ?? 0))}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-brand-ink-muted">PPh 21</span>
+                  <span className="font-medium text-danger-dark tabular-nums">-{formatRupiah(selectedSlip.pph21AmountRupiah ?? 0)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-brand-ink-muted">Total Potongan (Deduction)</span>
                   <span className="font-medium text-danger-dark tabular-nums">-{formatRupiah(selectedSlip.deduction)}</span>
                 </div>
               </div>

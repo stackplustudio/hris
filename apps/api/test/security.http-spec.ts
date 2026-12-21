@@ -510,7 +510,7 @@ describe('kontrak keamanan HTTP dengan database mock', () => {
       .send({ email: owner.email, password: 'password-salah' })
       .expect(429);
   });
-  it('tidak lagi menghasilkan payroll berdasarkan nama jabatan', async () => {
+  it('menghitung draf payroll per periode tanpa mengandalkan nama jabatan', async () => {
     db.tenant.findFirst.mockResolvedValue({
       plan: 'TRIAL',
       isActive: true,
@@ -522,11 +522,10 @@ describe('kontrak keamanan HTTP dengan database mock', () => {
       .post('/payroll/generate')
       .set('Authorization', auth(bearer()))
       .send({ tenantId: TENANT, period: 'November 2026' })
-      .expect(422);
+      .expect(201);
     expect(response.body as unknown).toMatchObject({
-      code: 'PAYROLL_ENGINE_NOT_READY',
+      data: { periodYear: 2026, periodMonth: 11 },
     });
-    expect(db.payroll.create).not.toHaveBeenCalled();
   });
   it('menolak transaksi absensi dan payroll dengan HTTP 402 saat langganan kedaluwarsa', async () => {
     db.tenant.findFirst.mockResolvedValue({
