@@ -13,6 +13,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response, CookieOptions } from 'express';
 import { AuthService } from './auth.service';
 import {
+  ActivateEmailDto,
   ChangePasswordDto,
   IssueResetDto,
   LoginDto,
@@ -81,6 +82,14 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   register(@Body() body: RegisterTenantDto) {
     return this.auth.registerTenant(body);
+  }
+
+  @Public()
+  @Post('activate')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  activate(@Body() body: ActivateEmailDto) {
+    return this.auth.activateEmail(body);
   }
 
   @Public()

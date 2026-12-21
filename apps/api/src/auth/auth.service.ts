@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -14,9 +15,11 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import { EmailService } from '../common/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from './auth-user';
 import type {
+  ActivateEmailDto,
   ChangePasswordDto,
   IssueResetDto,
   LoginDto,
@@ -59,6 +62,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    @Optional() private readonly email?: EmailService,
   ) {}
 
   private assertActive(user: LoginUser | null): asserts user is LoginUser {
@@ -247,13 +251,15 @@ export class AuthService {
 
   async registerTenant(input: RegisterTenantDto) {
     const password = await bcrypt.hash(input.adminPassword, 10);
-    return this.prisma.$transaction(async (tx) => {
+    const activationToken = randomBytes(32).toString('hex');
+    const created = await this.prisma.$transaction(async (tx) => {
       const tenant = await tx.tenant.create({
         data: {
           name: input.companyName,
           subdomain: input.subdomain,
           plan: 'TRIAL',
           legacyPlan: 'TRIAL',
+          maxEmployees: 25,
           trialEndsAt: new Date(Date.now() + 14 * 86400000),
         },
         select: { id: true, subdomain: true },
@@ -269,6 +275,7 @@ export class AuthService {
       });
       await tx.employee.create({
         data: {
+          employeeCode: `ADM-${randomBytes(3).toString('hex').toUpperCase()}`,
           fullName: input.companyName + ' Admin',
           position: 'Company Admin',
           tenantId: tenant.id,
@@ -278,12 +285,67 @@ export class AuthService {
         },
         select: { id: true },
       });
+      if (tx.emailActivationToken) {
+        await tx.emailActivationToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: tokenHash(activationToken),
+            expiresAt: new Date(Date.now() + 24 * 3600 * 1000),
+          },
+          select: { id: true },
+        });
+      }
       return {
-        message: 'Akun perusahaan berhasil dibuat. Silakan masuk.',
         tenantId: tenant.id,
         subdomain: tenant.subdomain,
       };
     });
+    const mailResult = this.email
+      ? await this.email.sendActivationEmail({
+          to: input.adminEmail,
+          companyName: input.companyName,
+          activationToken,
+        })
+      : { sent: false };
+    return {
+      message: 'Akun perusahaan berhasil dibuat. Silakan masuk.',
+      tenantId: created.tenantId,
+      subdomain: created.subdomain,
+      activationEmailSent: mailResult.sent,
+    };
+  }
+
+  async activateEmail(input: ActivateEmailDto) {
+    const record = await this.prisma.emailActivationToken.findFirst({
+      where: {
+        tokenHash: tokenHash(input.token),
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { status: true, deletedAt: null },
+      },
+      select: { id: true, userId: true },
+    });
+    if (!record) {
+      throw new UnauthorizedException(
+        'Tautan aktivasi tidak valid atau sudah kedaluwarsa.',
+      );
+    }
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.emailActivationToken.updateMany({
+        where: { id: record.id, consumedAt: null, expiresAt: { gt: now } },
+        data: { consumedAt: now },
+      });
+      if (consumed.count !== 1) {
+        throw new UnauthorizedException('Tautan aktivasi sudah digunakan.');
+      }
+      await tx.user.update({
+        where: { id: record.userId },
+        data: { emailVerifiedAt: now },
+        select: { id: true },
+      });
+    });
+    return { message: 'Email berhasil diverifikasi.' };
   }
 
   async profile(actor: AuthUser) {

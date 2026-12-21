@@ -65,8 +65,12 @@ export class PayrollService {
       meta: pageMeta(total, query),
     };
   }
-  generateMonthly(user: AuthUser, input: GeneratePayrollDto): never {
-    this.access.tenant(user, input.tenantId);
+  async generateMonthly(
+    user: AuthUser,
+    input: GeneratePayrollDto,
+  ): Promise<never> {
+    const tenantId = this.access.tenant(user, input.tenantId);
+    await this.access.assertActiveSubscription(tenantId);
     // Job titles cannot establish an employee's salary or statutory deductions.
     throw new UnprocessableEntityException({
       code: 'PAYROLL_ENGINE_NOT_READY',

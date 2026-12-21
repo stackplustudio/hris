@@ -1,10 +1,13 @@
 import {
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@cahyodev/database';
 import type { AuthUser } from '../auth/auth-user';
+import { evaluateSubscriptionStatus } from '../billing/subscription-plans';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const HR_ROLES = ['COMPANY_ADMIN', 'HR_ADMIN'] as const;
@@ -77,5 +80,35 @@ export class AccessService {
   assertHr(user: AuthUser): void {
     if (!HR_ROLES.some((role) => role === user.role))
       throw new ForbiddenException('Tindakan ini memerlukan akses admin HR.');
+  }
+  async assertActiveSubscription(
+    tenantId: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id: tenantId, deletedAt: null },
+      select: {
+        plan: true,
+        isActive: true,
+        deletedAt: true,
+        trialEndsAt: true,
+        subscriptionEnd: true,
+      },
+    });
+    if (!tenant) {
+      throw new NotFoundException('Perusahaan tidak ditemukan.');
+    }
+    const evaluated = evaluateSubscriptionStatus(tenant, now);
+    if (evaluated.isExpired) {
+      throw new HttpException(
+        {
+          code: 'SUBSCRIPTION_EXPIRED',
+          message:
+            'Masa langganan atau uji coba perusahaan telah berakhir. Silakan perpanjang paket Anda.',
+          expiresAt: evaluated.expiresAt,
+        },
+        HttpStatus.PAYMENT_REQUIRED,
+      );
+    }
   }
 }

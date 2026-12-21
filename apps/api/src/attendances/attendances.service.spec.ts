@@ -14,6 +14,13 @@ import {
 describe('AttendancesService ownership', () => {
   const setup = () => {
     const db = database();
+    db.tenant.findFirst.mockResolvedValue({
+      plan: 'TRIAL',
+      isActive: true,
+      deletedAt: null,
+      trialEndsAt: new Date(Date.now() + 86400000),
+      subscriptionEnd: null,
+    });
     db.employee.findFirst.mockResolvedValue(employee());
     return {
       db,

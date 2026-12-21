@@ -26,6 +26,10 @@ export class TenantsController {
   findAll(@Query() query: PageQueryDto) {
     return this.tenants.findAll(query);
   }
+  @Get('metrics')
+  metrics() {
+    return this.tenants.getMetrics();
+  }
   @Get(':id')
   findOne(@Param() params: IdParamDto) {
     return this.tenants.findOne(params.id);

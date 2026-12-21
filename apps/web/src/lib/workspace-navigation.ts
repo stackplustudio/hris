@@ -23,6 +23,6 @@ export function workspaceNavigation(role: SessionProfile['role'], portal: boolea
     { label: 'Keuangan', items: [{ href: '/dashboard/payroll', label: 'Payroll', icon: Wallet }, { href: '/dashboard/taxes', label: 'Pajak dan BPJS', icon: FileText }] },
     { label: 'Talenta', items: [{ href: '/dashboard/performance', label: 'Kinerja', icon: ChartNoAxesCombined }, { href: '/dashboard/recruitment', label: 'Rekrutmen', icon: BriefcaseBusiness }, { href: '/dashboard/reports', label: 'Laporan', icon: BarChart3 }] },
   ];
-  if (role === 'COMPANY_ADMIN') groups.push({ label: 'Akun', items: [{ href: '/dashboard/access', label: 'Pemulihan akun', icon: ShieldCheck }] });
+  if (role === 'COMPANY_ADMIN') groups.push({ label: 'Akun', items: [{ href: '/dashboard/access', label: 'Pemulihan akun', icon: ShieldCheck }, { href: '/dashboard/billing', label: 'Langganan', icon: Wallet }] });
   return groups;
 }

@@ -57,6 +57,8 @@ export function database() {
     auditLog: delegate(),
     authSession: delegate(),
     passwordResetToken: delegate(),
+    subscriptionInvoice: delegate(),
+    emailActivationToken: delegate(),
     $queryRaw: jest.fn().mockResolvedValue([{ value: 1 }]),
     $connect: jest.fn().mockResolvedValue(undefined),
     $disconnect: jest.fn().mockResolvedValue(undefined),
