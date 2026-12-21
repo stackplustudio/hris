@@ -83,3 +83,29 @@ test('administrator navigation preserves all existing destinations', async ({ pa
   }
   expect(errors).toEqual([]);
 });
+
+test('password visibility does not duplicate the native Edge reveal control', async ({ page }) => {
+  await page.goto('/forgot-password');
+  const input = page.getByLabel('Konfirmasi password baru', { exact: true });
+  await input.fill('Browser-only-password!123');
+  await expect(page.getByRole('button', { name: 'Tampilkan konfirmasi password baru', exact: true })).toBeVisible();
+  const nativeSupported = await page.evaluate(() => CSS.supports('selector(input::-ms-reveal)'));
+  if (!nativeSupported) return;
+  const protocol = await page.context().newCDPSession(page);
+  await protocol.send('DOM.enable');
+  await protocol.send('CSS.enable');
+  const documentTree = await protocol.send('DOM.getDocument', { depth: -1, pierce: true });
+  type TreeNode = { nodeId: number; attributes?: string[]; children?: TreeNode[]; shadowRoots?: TreeNode[] };
+  const find = (node: TreeNode, attribute: string): TreeNode | undefined => {
+    if (node.attributes?.some((value, index, attributes) => index % 2 === 1 && value === attribute && ['id', 'pseudo'].includes(attributes[index - 1]))) return node;
+    for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) {
+      const result = find(child, attribute);
+      if (result) return result;
+    }
+  };
+  const field = find(documentTree.root as TreeNode, 'recovery-confirmation');
+  const reveal = field && find(field, '-ms-reveal');
+  expect(reveal, 'Edge native reveal control must be inspected').toBeTruthy();
+  const computed = await protocol.send('CSS.getComputedStyleForNode', { nodeId: reveal!.nodeId });
+  expect(computed.computedStyle.find((property: { name: string; value: string }) => property.name === 'display')?.value).toBe('none');
+});

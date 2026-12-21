@@ -10,6 +10,10 @@ const buttonVariants = cva(
       variant: {
         default:
           "bg-brand-primary text-white hover:bg-brand-primary-dark shadow-xs",
+        pill:
+          "rounded-full bg-brand-primary text-white hover:bg-brand-primary-dark shadow-xs",
+        dark:
+          "rounded-full bg-brand-ink-dark text-brand-background hover:bg-brand-dark-surface-elevated shadow-xs",
         outline:
           "border-brand-line-strong bg-brand-surface text-brand-ink hover:bg-brand-surface-alt hover:text-brand-ink-dark",
         secondary:
@@ -26,6 +30,7 @@ const buttonVariants = cva(
         xs: "h-7 gap-1 rounded-md px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
         lg: "h-11 gap-2 px-5 text-base",
         icon: "size-10",
+        "icon-circle": "size-10 rounded-full",
         "icon-sm": "size-9 rounded-md",
         "icon-xs": "size-7 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-lg": "size-11",

@@ -36,8 +36,33 @@ test('official identity and Inter typography are applied to the rendered documen
   await page.goto('/login');
   await expect(page.locator('html')).toHaveAttribute('lang', 'id');
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).fontFamily)).toMatch(/Inter/);
+  expect(await page.getByRole('heading', { level: 1 }).evaluate(el => getComputedStyle(el).fontFamily)).toMatch(/Plus Jakarta Sans/);
   await expect(page.locator('head link[rel="icon"]')).toHaveAttribute('href', '/logo-icon.png');
   await expect(page.locator('main').getByRole('heading', { level: 1 })).toHaveCount(1);
+});
+
+test('company registration uses the shared auth frame and shows password mismatch', async ({ page }) => {
+  let registrationRequests = 0;
+  await page.route('**/api/auth/register', route => {
+    registrationRequests++;
+    return route.fulfill({ json: { message: 'Akun perusahaan berhasil dibuat.' } });
+  });
+  await page.goto('/register');
+  await expect(page.getByRole('heading', { name: 'Buat akun perusahaan' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'StackPlus HRIS, beranda' })).toBeVisible();
+  await page.getByLabel('Nama perusahaan').fill('Studio Uji');
+  await expect(page.getByLabel('Subdomain perusahaan')).toHaveValue('studio-uji');
+  await page.getByLabel('Email administrator').fill('admin@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('Browser-only-password!123');
+  await page.getByLabel('Konfirmasi password', { exact: true }).fill('Browser-only-password!456');
+  await expect(page.getByText('Password belum cocok.')).toBeVisible();
+  await page.getByRole('button', { name: 'Buat akun perusahaan' }).click();
+  expect(registrationRequests).toBe(0);
+  await expect(page.getByText('Password belum cocok.')).toBeVisible();
+  await page.getByLabel('Konfirmasi password', { exact: true }).fill('Browser-only-password!123');
+  await page.getByRole('button', { name: 'Buat akun perusahaan' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(registrationRequests).toBe(1);
 });
 
 for (const role of roles) test('login and workspace destination: ' + role, async ({ page }, info) => {
@@ -98,7 +123,7 @@ test('drawer traps focus, closes with Escape, and restores the trigger', async (
   }
   const trigger = page.getByRole('button', { name: 'Buka menu' });
   await trigger.click();
-  const dialog = page.getByRole('dialog', { name: 'Navigasi utama' });
+  const dialog = page.getByRole('dialog', { name: 'Navigasi karyawan dan akun' });
   await expect(dialog).toBeVisible();
   expect(await page.locator('.workspace-main').evaluate(el => (el as HTMLElement).inert)).toBe(true);
   const first = dialog.getByRole('link', { name: 'StackPlus HRIS, beranda ruang kerja' });
@@ -111,6 +136,25 @@ test('drawer traps focus, closes with Escape, and restores the trigger', async (
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await expect(dialog).toHaveCount(0);
+});
+
+test('ESS mobile navigation opens the five primary destinations and profile', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'The bottom-navigation check runs at the phone breakpoint.');
+  await session(page);
+  await page.goto('/portal');
+  const navigation = page.getByRole('navigation', { name: 'Navigasi karyawan' });
+  await expect(navigation).toBeVisible();
+  const labels = await navigation.locator('a span').allTextContents();
+  expect(labels.map(label => label.trim())).toEqual(['Beranda', 'Absensi', 'Cuti', 'Slip gaji', 'Profil']);
+  await navigation.getByRole('link', { name: 'Profil', exact: true }).click();
+  await expect(page).toHaveURL(/\/portal\/profile$/);
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Profil saya' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ganti password' })).toHaveAttribute('href', '/change-password');
+  const bottomBar = await navigation.boundingBox();
+  const passwordLink = await page.getByRole('link', { name: 'Ganti password' }).boundingBox();
+  expect(bottomBar).toBeTruthy();
+  expect(passwordLink).toBeTruthy();
+  expect(passwordLink!.y + passwordLink!.height).toBeLessThan(bottomBar!.y);
 });
 
 test('a refreshable session retries profile once and an expired session returns to login', async ({ page }) => {

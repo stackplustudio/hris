@@ -5,14 +5,23 @@ import { cn } from "@/lib/utils"
 function Card({
   className,
   size = "default",
+  variant = "default",
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & {
+  size?: "default" | "sm"
+  variant?: "default" | "bento" | "dark" | "primary"
+}) {
   return (
     <div
       data-slot="card"
       data-size={size}
+      data-variant={variant}
       className={cn(
-        "group/card flex flex-col gap-4 rounded-xl border border-brand-line bg-brand-surface p-6 text-sm text-brand-ink-dark shadow-xs",
+        "group/card flex flex-col gap-4 rounded-xl border p-6 text-sm shadow-xs",
+        variant === "default" && "border-brand-line bg-brand-surface text-brand-ink-dark",
+        variant === "bento" && "rounded-2xl border-brand-line bg-brand-surface text-brand-ink-dark",
+        variant === "dark" && "rounded-3xl border-brand-dark-line bg-brand-dark-surface text-brand-background",
+        variant === "primary" && "rounded-3xl border-transparent bg-brand-primary text-white",
         size === "sm" && "p-4 gap-3",
         className
       )}
