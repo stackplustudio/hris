@@ -555,6 +555,47 @@ describe('kontrak keamanan HTTP dengan database mock', () => {
       code: 'SUBSCRIPTION_EXPIRED',
     });
   });
+  it('menolak absensi di luar radius geofence dengan HTTP 422 tanpa menulis record yatim', async () => {
+    db.employee.findFirst.mockResolvedValue({
+      id: EMPLOYEE,
+      tenantId: TENANT,
+      userId: USER,
+      managerId: null,
+      fullName: 'Karyawan uji',
+      position: 'Staff',
+    });
+    db.tenant.findFirst.mockResolvedValue({
+      plan: 'TRIAL',
+      isActive: true,
+      deletedAt: null,
+      trialEndsAt: new Date(Date.now() + 86400000),
+      subscriptionEnd: null,
+    });
+    db.officeLocation.findFirst.mockResolvedValue({
+      id: 'loc-1',
+      tenantId: TENANT,
+      name: 'Kantor Pusat',
+      latitude: -6.2,
+      longitude: 106.816666,
+      geofenceRadiusMeters: 50,
+      timezone: 'Asia/Jakarta',
+      isActive: true,
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/attendances')
+      .set('Authorization', auth(bearer('EMPLOYEE')))
+      .send({
+        latitude: -6.2 + 0.00108,
+        longitude: 106.816666,
+      })
+      .expect(422);
+    expect(response.body as unknown).toMatchObject({
+      code: 'OUT_OF_GEOFENCE_RADIUS',
+      message: 'Anda berada di luar jangkauan lokasi kantor (120m).',
+    });
+    expect(db.attendance.create).not.toHaveBeenCalled();
+  });
   it('tidak menyamarkan kegagalan database sebagai respons sukses', async () => {
     db.user.findMany.mockRejectedValue(new Error('private-sql-path'));
     const response = await request(app.getHttpServer())

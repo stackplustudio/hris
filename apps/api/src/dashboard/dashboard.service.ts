@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessService, HR_ROLES } from '../common/access.service';
+import { resolveWorkDate } from '../attendances/geofence';
 import type { AuthUser } from '../auth/auth-user';
 
 @Injectable()
@@ -12,8 +13,7 @@ export class DashboardService {
   async getDashboardStats(user: AuthUser, requestedTenant?: string) {
     const tenantId = this.access.tenant(user, requestedTenant);
     const employee = this.access.employeeScope(user);
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = resolveWorkDate(new Date(), 'Asia/Jakarta');
     const [totalEmployees, pendingLeaves, attendance, recentAuditLogs] =
       await Promise.all([
         this.prisma.employee.count({ where: employee }),

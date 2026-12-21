@@ -25,6 +25,9 @@ import { PerformanceModule } from './performance/performance.module';
 import { TaxesModule } from './taxes/taxes.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
 import { BillingModule } from './billing/billing.module';
+import { OfficeLocationsModule } from './office-locations/office-locations.module';
+import { ShiftsModule } from './shifts/shifts.module';
+import { OvertimeModule } from './overtime/overtime.module';
 
 @Module({
   imports: [
@@ -53,6 +56,9 @@ import { BillingModule } from './billing/billing.module';
     TaxesModule,
     RecruitmentModule,
     BillingModule,
+    OfficeLocationsModule,
+    ShiftsModule,
+    OvertimeModule,
   ],
   controllers: [AppController],
   providers: [
