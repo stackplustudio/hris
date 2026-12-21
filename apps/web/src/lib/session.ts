@@ -16,7 +16,7 @@ export function canAccessWorkspace(role: SessionProfile['role'], path: string): 
   if (within(path, '/superadmin')) return role === 'SUPER_ADMIN';
   if (within(path, '/portal')) return role === 'EMPLOYEE' || role === 'MANAGER';
   if (!within(path, '/dashboard')) return false;
-  if (within(path, '/dashboard/access')) return role === 'COMPANY_ADMIN';
+  if (within(path, '/dashboard/access') || within(path, '/dashboard/billing')) return role === 'COMPANY_ADMIN';
   if (role === 'COMPANY_ADMIN' || role === 'HR_ADMIN') return true;
   if (role === 'FINANCE_ADMIN') return within(path, '/dashboard/payroll') || within(path, '/dashboard/claims');
   if (role === 'MANAGER') return within(path, '/dashboard/team');

@@ -24,6 +24,7 @@ import { PayrollModule } from './payroll/payroll.module';
 import { PerformanceModule } from './performance/performance.module';
 import { TaxesModule } from './taxes/taxes.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
+import { BillingModule } from './billing/billing.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
     PerformanceModule,
     TaxesModule,
     RecruitmentModule,
+    BillingModule,
   ],
   controllers: [AppController],
   providers: [

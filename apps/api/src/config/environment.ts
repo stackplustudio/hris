@@ -57,9 +57,45 @@ export function validateEnvironment(input: Record<string, unknown>) {
   const port = Number(input.PORT ?? 3001);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('PORT tidak valid.');
+  const midtransFlag = input.MIDTRANS_IS_PRODUCTION;
+  let midtransIsProduction = false;
+  if (typeof midtransFlag === 'boolean') {
+    midtransIsProduction = midtransFlag;
+  } else if (typeof midtransFlag === 'string' && midtransFlag.trim() !== '') {
+    const normalized = midtransFlag.trim().toLowerCase();
+    if (normalized === 'true') midtransIsProduction = true;
+    else if (normalized === 'false') midtransIsProduction = false;
+    else
+      throw new Error('MIDTRANS_IS_PRODUCTION harus bernilai true atau false.');
+  } else if (midtransFlag !== undefined) {
+    throw new Error('MIDTRANS_IS_PRODUCTION harus bernilai true atau false.');
+  }
+  const encryptionKey = input.PAYROLL_ENCRYPTION_KEY;
+  if (
+    typeof encryptionKey === 'string' &&
+    encryptionKey.trim() !== '' &&
+    !/^[0-9a-fA-F]{64}$/.test(encryptionKey.trim())
+  ) {
+    throw new Error(
+      'PAYROLL_ENCRYPTION_KEY harus berupa 64 karakter heksadesimal (32 byte).',
+    );
+  }
+  const supabaseUrl = input.SUPABASE_URL;
+  if (typeof supabaseUrl === 'string' && supabaseUrl.trim() !== '') {
+    const parsedSupabase = new URL(supabaseUrl.trim());
+    if (
+      !['http:', 'https:'].includes(parsedSupabase.protocol) ||
+      (input.NODE_ENV === 'production' && parsedSupabase.protocol !== 'https:')
+    ) {
+      throw new Error(
+        'SUPABASE_URL harus berupa URL valid (HTTPS di production).',
+      );
+    }
+  }
   return {
     ...input,
     PORT: port,
+    MIDTRANS_IS_PRODUCTION: midtransIsProduction,
     ACCESS_TOKEN_SECONDS: accessSeconds,
     REFRESH_TOKEN_SECONDS: refreshSeconds,
   };

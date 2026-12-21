@@ -72,7 +72,7 @@ test('administrator navigation preserves all existing destinations', async ({ pa
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const paths = await page.locator('#primary-navigation a').evaluateAll(links => links.map(link => link.getAttribute('href')!));
-  expect(paths).toHaveLength(10);
+  expect(paths).toHaveLength(11);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   for (const path of paths) {

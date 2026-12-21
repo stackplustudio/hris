@@ -511,6 +511,13 @@ describe('kontrak keamanan HTTP dengan database mock', () => {
       .expect(429);
   });
   it('tidak lagi menghasilkan payroll berdasarkan nama jabatan', async () => {
+    db.tenant.findFirst.mockResolvedValue({
+      plan: 'TRIAL',
+      isActive: true,
+      deletedAt: null,
+      trialEndsAt: new Date(Date.now() + 86400000),
+      subscriptionEnd: null,
+    });
     const response = await request(app.getHttpServer())
       .post('/payroll/generate')
       .set('Authorization', auth(bearer()))
@@ -520,6 +527,33 @@ describe('kontrak keamanan HTTP dengan database mock', () => {
       code: 'PAYROLL_ENGINE_NOT_READY',
     });
     expect(db.payroll.create).not.toHaveBeenCalled();
+  });
+  it('menolak transaksi absensi dan payroll dengan HTTP 402 saat langganan kedaluwarsa', async () => {
+    db.tenant.findFirst.mockResolvedValue({
+      plan: 'TRIAL',
+      isActive: true,
+      deletedAt: null,
+      trialEndsAt: new Date(Date.now() - 1000),
+      subscriptionEnd: null,
+    });
+    const attRes = await request(app.getHttpServer())
+      .post('/attendances')
+      .set('Authorization', auth(bearer()))
+      .send({ date: '2026-12-21', status: 'PRESENT' })
+      .expect(402);
+    expect(attRes.body as unknown).toMatchObject({
+      code: 'SUBSCRIPTION_EXPIRED',
+    });
+    expect(db.attendance.create).not.toHaveBeenCalled();
+
+    const payRes = await request(app.getHttpServer())
+      .post('/payroll/generate')
+      .set('Authorization', auth(bearer()))
+      .send({ tenantId: TENANT, period: 'Desember 2026' })
+      .expect(402);
+    expect(payRes.body as unknown).toMatchObject({
+      code: 'SUBSCRIPTION_EXPIRED',
+    });
   });
   it('tidak menyamarkan kegagalan database sebagai respons sukses', async () => {
     db.user.findMany.mockRejectedValue(new Error('private-sql-path'));

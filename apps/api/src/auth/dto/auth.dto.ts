@@ -70,3 +70,8 @@ export class IssueResetDto {
   @IsByteLength(8, 72)
   currentPassword!: string;
 }
+export class ActivateEmailDto {
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  token!: string;
+}

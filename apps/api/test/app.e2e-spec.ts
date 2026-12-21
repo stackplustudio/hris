@@ -58,6 +58,7 @@ describe('PostgreSQL foundation integration', () => {
           data: {
             tenantId: tenantIds[0],
             userId: account.id,
+            employeeCode: 'INT-' + role + '-' + Date.now(),
             fullName: 'Integration ' + role,
             position: 'Test',
             joinDate: new Date(),
@@ -79,6 +80,7 @@ describe('PostgreSQL foundation integration', () => {
       data: {
         tenantId: tenantIds[1],
         userId: other.id,
+        employeeCode: 'INT-FOREIGN-' + Date.now(),
         fullName: 'Foreign integration',
         position: 'Test',
         joinDate: new Date(),
@@ -188,6 +190,7 @@ describe('PostgreSQL foundation integration', () => {
         data: {
           tenantId: tenantIds[0],
           userId: foreign?.id ?? '',
+          employeeCode: 'INV-' + Date.now(),
           fullName: 'Invalid relation',
           position: 'Test',
           joinDate: new Date(),
@@ -206,5 +209,35 @@ describe('PostgreSQL foundation integration', () => {
       .get('/auth/profile')
       .set('Cookie', session)
       .expect(401);
+  });
+  it('enforces subscription expiry (HTTP 402) and employee quota on PostgreSQL', async () => {
+    const session = await login('COMPANY_ADMIN');
+    const statusRes = await request(server())
+      .get('/billing/status')
+      .set('Cookie', session)
+      .expect(200);
+    expect((statusRes.body as { data: unknown }).data).toMatchObject({
+      plan: 'PRO',
+      subscriptionStatus: 'ACTIVE',
+      isExpired: false,
+      maxEmployees: 25,
+    });
+
+    await prisma.tenant.update({
+      where: { id: tenantIds[0] },
+      data: { plan: 'TRIAL', trialEndsAt: new Date(Date.now() - 60000) },
+    });
+    const expiredAtt = await request(server())
+      .post('/attendances')
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', session)
+      .send({ date: '2026-12-21', status: 'PRESENT' })
+      .expect(402);
+    expect(expiredAtt.body).toMatchObject({ code: 'SUBSCRIPTION_EXPIRED' });
+
+    await prisma.tenant.update({
+      where: { id: tenantIds[0] },
+      data: { plan: 'PRO', trialEndsAt: null },
+    });
   });
 });

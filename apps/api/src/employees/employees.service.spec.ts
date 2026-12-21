@@ -1,6 +1,9 @@
+import { ConfigService } from '@nestjs/config';
+import { UnprocessableEntityException } from '@nestjs/common';
 import { match } from '../../test/matchers';
 import { EmployeesService } from './employees.service';
 import { AccessService } from '../common/access.service';
+import { EncryptionService } from '../common/encryption.service';
 import {
   actor,
   database,
@@ -17,8 +20,22 @@ import { ResourceQueryDto } from '../common/query.dto';
 describe('EmployeesService tenant safety', () => {
   const setup = () => {
     const db = database();
+    db.tenant.findFirst.mockResolvedValue({
+      plan: 'TRIAL',
+      maxEmployees: 25,
+      isActive: true,
+      deletedAt: null,
+      trialEndsAt: new Date(Date.now() + 86400000),
+      subscriptionEnd: null,
+    });
     const access = new AccessService(prismaMock(db));
-    return { db, service: new EmployeesService(prismaMock(db), access) };
+    const encryption = new EncryptionService(
+      new ConfigService({ PAYROLL_ENCRYPTION_KEY: 'a'.repeat(64) }),
+    );
+    return {
+      db,
+      service: new EmployeesService(prismaMock(db), access, encryption),
+    };
   };
   const input = {
     fullName: 'Nama uji',
@@ -49,6 +66,37 @@ describe('EmployeesService tenant safety', () => {
         }),
       }),
     );
+  });
+  it('enforces tenant maxEmployees quota on creation', async () => {
+    const { db, service } = setup();
+    db.employee.count.mockResolvedValue(25);
+    await expect(service.create(actor(), input)).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+    expect(db.user.create).not.toHaveBeenCalled();
+  });
+  it('encrypts NIK and bank account and returns masked values', async () => {
+    const { db, service } = setup();
+    const created = await service.create(actor(), {
+      ...input,
+      nik: '3201012345670001',
+      bankAccountNumber: '1234567890',
+      baseSalaryRupiah: 8500000,
+    });
+    expect(db.employee.create).toHaveBeenCalledWith(
+      match.object({
+        data: match.object({
+          baseSalaryRupiah: 8500000n,
+          nikEncrypted: match.notContaining('3201012345670001'),
+          bankAccountEncrypted: match.notContaining('1234567890'),
+        }),
+      }),
+    );
+    expect(created).toMatchObject({
+      baseSalaryRupiah: '8500000',
+      nikMasked: '************0001',
+      bankAccountMasked: '******7890',
+    });
   });
   it('rejects a submitted foreign tenant before writing', async () => {
     const { db, service } = setup();

@@ -38,6 +38,7 @@ export class AttendancesService {
 
   async create(user: AuthUser, input: CreateAttendanceDto) {
     const tenantId = this.access.tenant(user, input.tenantId);
+    await this.access.assertActiveSubscription(tenantId);
     const employeeId = input.employeeId ?? user.employeeId;
     const isHr = HR_ROLES.some((role) => role === user.role);
     if (!employeeId) throw new BadRequestException('Karyawan wajib dipilih.');
