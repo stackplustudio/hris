@@ -70,6 +70,7 @@ enum LeaveStatus {
 
 enum PayrollStatus {
   DRAFT
+  APPROVED
   PAID
 }
 
@@ -361,29 +362,50 @@ model AuditLog {
 }
 
 model Payroll {
-  id                String        @id @default(uuid())
-  tenantId          String
-  employeeId        String
-  period            String // Contoh: "Agustus 2026"
-  basicSalary       Float         @default(0)
-  allowance         Float         @default(0)
-  deduction         Float         @default(0)
-  netSalary         Float         @default(0)
+  id                     String        @id @default(uuid())
+  tenantId               String
+  employeeId             String
+  period                 String
+  periodMonth            Int           @default(1) @map("period_month")
+  periodYear             Int           @default(2026) @map("period_year")
+  basicSalary            Float         @default(0)
+  allowance              Float         @default(0)
+  deduction              Float         @default(0)
+  netSalary              Float         @default(0)
   // Expand phase: retain legacy columns until the reviewed payroll cutover.
-  basicSalaryRupiah BigInt?
-  allowanceRupiah   BigInt?
-  deductionRupiah   BigInt?
-  netSalaryRupiah   BigInt?
-  deletedAt         DateTime?
-  status            PayrollStatus @default(DRAFT)
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  basicSalaryRupiah      BigInt?
+  allowanceRupiah        BigInt?
+  deductionRupiah        BigInt?
+  netSalaryRupiah        BigInt?
+  overtimePayRupiah      BigInt        @default(0) @map("overtime_pay_rupiah")
+  grossSalaryRupiah      BigInt        @default(0) @map("gross_salary_rupiah")
+  bpjsKesehatanCoRupiah  BigInt        @default(0) @map("bpjs_kesehatan_co_rupiah")
+  bpjsKesehatanEmpRupiah BigInt        @default(0) @map("bpjs_kesehatan_emp_rupiah")
+  bpjsTkCoRupiah         BigInt        @default(0) @map("bpjs_tk_co_rupiah")
+  bpjsTkEmpRupiah        BigInt        @default(0) @map("bpjs_tk_emp_rupiah")
+  pph21AmountRupiah      BigInt        @default(0) @map("pph21_amount_rupiah")
+  rateVersion            String        @default("PMK-168-2023-v1") @map("rate_version")
+  calculationTrace       Json?         @map("calculation_trace")
+  isPublished            Boolean       @default(false) @map("is_published")
+  publishedAt            DateTime?     @map("published_at")
+  companyApprovedById    String?       @map("company_approved_by_id")
+  companyApprovedAt      DateTime?     @map("company_approved_at")
+  financeValidatedById   String?       @map("finance_validated_by_id")
+  financeValidatedAt     DateTime?     @map("finance_validated_at")
+  paidAt                 DateTime?     @map("paid_at")
+  slipObjectPath         String?       @map("slip_object_path")
+  deletedAt              DateTime?
+  status                 PayrollStatus @default(DRAFT)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
 
-  @@unique([employeeId, period]) // Cegah 1 karyawan digaji 2x di bulan yang sama
+  @@unique([employeeId, period])
+  @@unique([tenantId, employeeId, periodYear, periodMonth])
   @@index([tenantId, deletedAt, period])
+  @@index([tenantId, deletedAt, periodYear, periodMonth])
 }
 
 // --- TAMBAHAN FASE 3: KPI & PAJAK / BPJS ---
@@ -406,14 +428,25 @@ model PerformanceGoal {
 }
 
 model TaxBpjsConfig {
-  id                  String   @id @default(uuid())
-  tenantId            String   @unique
-  bpjsKesehatan       Float    @default(1.0) // Potongan Karyawan 1%
-  bpjsKetenagakerjaan Float    @default(2.0) // Potongan Karyawan 2% (JHT)
-  ptkpDasar           Float    @default(54000000) // PTKP TK/0 (Rp 54 Juta)
-  ptkpDasarRupiah     BigInt?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                     String   @id @default(uuid())
+  tenantId               String   @unique
+  bpjsKesehatan          Float    @default(1.0) // Potongan Karyawan 1%
+  bpjsKetenagakerjaan    Float    @default(2.0) // Potongan Karyawan 2% (JHT)
+  bpjsKesehatanCoRate    Float    @default(4.0) @map("bpjs_kesehatan_co_rate")
+  bpjsKesehatanCapRupiah BigInt   @default(12000000) @map("bpjs_kesehatan_cap_rupiah")
+  bpjsJkkRate            Float    @default(0.24) @map("bpjs_jkk_rate")
+  bpjsJkmRate            Float    @default(0.30) @map("bpjs_jkm_rate")
+  bpjsJhtCoRate          Float    @default(3.7) @map("bpjs_jht_co_rate")
+  bpjsJhtEmpRate         Float    @default(2.0) @map("bpjs_jht_emp_rate")
+  bpjsJpCoRate           Float    @default(2.0) @map("bpjs_jp_co_rate")
+  bpjsJpEmpRate          Float    @default(1.0) @map("bpjs_jp_emp_rate")
+  bpjsJpCapRupiah        BigInt   @default(10042300) @map("bpjs_jp_cap_rupiah")
+  ptkpDasar              Float    @default(54000000) // PTKP TK/0 (Rp 54 Juta)
+  ptkpDasarRupiah        BigInt?
+  rateVersion            String   @default("PMK-168-2023-v1") @map("rate_version")
+  effectiveFrom          DateTime @default(now()) @map("effective_from")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }

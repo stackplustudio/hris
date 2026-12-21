@@ -51,6 +51,7 @@ export function database() {
     leaveRequest: delegate(),
     leaveBalance: delegate(),
     payroll: delegate(),
+    payrollComponent: delegate(),
     performanceGoal: delegate(),
     taxBpjsConfig: delegate(),
     candidate: delegate(),

@@ -50,4 +50,33 @@ describe('TenantsService lifecycle', () => {
       }),
     );
   });
+  it('computes platform MRR, active, trial, and retention metrics', async () => {
+    const db = database();
+    db.tenant.findMany.mockResolvedValue([
+      {
+        id: TENANT,
+        plan: 'PRO',
+        isActive: true,
+        deletedAt: null,
+        trialEndsAt: null,
+        subscriptionEnd: new Date(Date.now() + 86400000),
+      },
+      {
+        id: 't2',
+        plan: 'TRIAL',
+        isActive: true,
+        deletedAt: null,
+        trialEndsAt: new Date(Date.now() + 86400000),
+        subscriptionEnd: null,
+      },
+    ]);
+    const metrics = await new TenantsService(prismaMock(db)).getMetrics();
+    expect(metrics).toMatchObject({
+      totalTenants: 2,
+      activeTenants: 2,
+      paidTenants: 1,
+      trialTenants: 1,
+      monthlyRecurringRevenueRupiah: 799000,
+    });
+  });
 });

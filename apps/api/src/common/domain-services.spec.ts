@@ -78,11 +78,12 @@ describe('Domain service authorization regression', () => {
       ),
     ).rejects.toThrow();
   });
-  it('refuses fabricated payroll generation and foreign tenants', async () => {
+  it('generates payroll drafts for tenant and rejects foreign tenants', async () => {
     const { db, payroll } = setup();
-    await expect(
-      payroll.generateMonthly(actor(), { period: 'November 2026' }),
-    ).rejects.toThrow();
+    const res = await payroll.generateMonthly(actor(), {
+      period: 'November 2026',
+    });
+    expect(res).toMatchObject({ periodYear: 2026, periodMonth: 11 });
     await expect(
       payroll.generateMonthly(actor(), {
         period: 'November 2026',
