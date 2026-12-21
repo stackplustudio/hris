@@ -111,10 +111,28 @@ describe('PostgreSQL foundation integration', () => {
     await prisma.passwordResetToken.deleteMany({
       where: { userId: { in: userIds } },
     });
+    await prisma.overtimeRequest.deleteMany({
+      where: { tenantId: { in: tenantIds } },
+    });
+    await prisma.attendance.deleteMany({
+      where: { tenantId: { in: tenantIds } },
+    });
+    await prisma.shiftSwapRequest.deleteMany({
+      where: { tenantId: { in: tenantIds } },
+    });
+    await prisma.shiftAssignment.deleteMany({
+      where: { tenantId: { in: tenantIds } },
+    });
+    await prisma.shift.deleteMany({
+      where: { tenantId: { in: tenantIds } },
+    });
     await prisma.auditLog.deleteMany({
       where: { tenantId: { in: tenantIds } },
     });
     await prisma.employee.deleteMany({
+      where: { tenantId: { in: tenantIds } },
+    });
+    await prisma.officeLocation.deleteMany({
       where: { tenantId: { in: tenantIds } },
     });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -238,6 +256,97 @@ describe('PostgreSQL foundation integration', () => {
     await prisma.tenant.update({
       where: { id: tenantIds[0] },
       data: { plan: 'PRO', trialEndsAt: null },
+    });
+  });
+  it('enforces geofence radius (25m PRESENT, 120m 422) and PP 35/2021 overtime on PostgreSQL', async () => {
+    const hrSession = await login('HR_ADMIN');
+    const empSession = await login('EMPLOYEE');
+    const mgrSession = await login('MANAGER');
+
+    const locRes = await request(server())
+      .post('/office-locations')
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', hrSession)
+      .send({
+        name: 'Kantor Integrasi',
+        latitude: -6.2,
+        longitude: 106.816666,
+        geofenceRadiusMeters: 50,
+        timezone: 'Asia/Jakarta',
+      })
+      .expect(201);
+    const officeId = (locRes.body as { data: { id: string } }).data.id;
+
+    // 120m outside office -> 422 OUT_OF_GEOFENCE_RADIUS
+    const rejectedAtt = await request(server())
+      .post('/attendances')
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', empSession)
+      .send({
+        officeLocationId: officeId,
+        latitude: -6.2 + 0.00108,
+        longitude: 106.816666,
+      })
+      .expect(422);
+    expect(rejectedAtt.body).toMatchObject({ code: 'OUT_OF_GEOFENCE_RADIUS' });
+
+    // 25m inside office with valid liveness & selfie -> 201
+    const validPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const validAtt = await request(server())
+      .post('/attendances')
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', empSession)
+      .send({
+        officeLocationId: officeId,
+        latitude: -6.2 + 0.000225,
+        longitude: 106.816666,
+        selfieBase64: validPng,
+        livenessVerified: true,
+        livenessMethod: 'BLINK',
+      })
+      .expect(201);
+    expect(
+      (validAtt.body as { data: { livenessVerified: boolean } }).data,
+    ).toMatchObject({
+      livenessVerified: true,
+    });
+
+    // Overtime PP 35/2021: 3h workday @ Rp 8,650,000 = Rp 275,000
+    const emp = users.find((u) => u.role === 'EMPLOYEE')!;
+    const mgr = users.find((u) => u.role === 'MANAGER')!;
+    await prisma.employee.update({
+      where: { id: emp.employeeId },
+      data: { baseSalaryRupiah: 8_650_000n, managerId: mgr.employeeId },
+    });
+    const otCreate = await request(server())
+      .post('/overtime')
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', empSession)
+      .send({
+        date: '2026-12-21',
+        hours: 3,
+        dayType: 'WORKDAY',
+        reason: 'Rilis modul M2',
+      })
+      .expect(201);
+    const otId = (otCreate.body as { data: { id: string } }).data.id;
+
+    const otApprove = await request(server())
+      .patch(`/overtime/${otId}/approve`)
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', mgrSession)
+      .send({ approve: true })
+      .expect(200);
+    expect(
+      (
+        otApprove.body as {
+          data: { status: string; calculatedPayRupiah: string };
+        }
+      ).data,
+    ).toMatchObject({
+      status: 'APPROVED',
+      calculatedPayRupiah: '275000',
     });
   });
 });

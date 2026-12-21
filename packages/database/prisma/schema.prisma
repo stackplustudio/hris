@@ -31,6 +31,34 @@ enum AttendanceStatus {
   PRESENT
   LATE
   ABSENT
+  ON_LEAVE
+  HOLIDAY
+}
+
+enum ShiftType {
+  MORNING
+  MID
+  NIGHT
+  FLEXIBLE
+}
+
+enum ShiftSwapStatus {
+  PENDING_TARGET
+  PENDING_MANAGER
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum OvertimeDayType {
+  WORKDAY
+  WEEKEND_HOLIDAY
+}
+
+enum OvertimeStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum LeaveStatus {
@@ -116,8 +144,13 @@ model Tenant {
   auditLogs       AuditLog[]
   PerformanceGoal PerformanceGoal[]
   TaxBpjsConfig   TaxBpjsConfig?
-  Candidate       Candidate[]
-  invoices        SubscriptionInvoice[]
+  Candidate             Candidate[]
+  invoices              SubscriptionInvoice[]
+  officeLocations       OfficeLocation[]
+  shifts                Shift[]
+  shiftAssignments      ShiftAssignment[]
+  shiftSwapRequests     ShiftSwapRequest[]
+  overtimeRequests      OvertimeRequest[]
 
   @@map("tenants")
 }
@@ -162,6 +195,7 @@ model Employee {
   bankName             String?          @map("bank_name")
   bankAccountEncrypted String?          @map("bank_account_encrypted")
   departmentId         String?          @map("department_id")
+  officeLocationId     String?          @map("office_location_id")
   position             String
   joinDate             DateTime         @map("join_date")
   employmentStatus     EmploymentStatus @default(ACTIVE) @map("employment_status")
@@ -171,17 +205,20 @@ model Employee {
   deletedAt            DateTime?
 
   // Relasi
-  tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user         User        @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
-  department   Department? @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
-  manager      Employee?   @relation("EmployeeToManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict)
-  subordinates Employee[]  @relation("EmployeeToManager")
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user           User            @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
+  department     Department?     @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict)
+  officeLocation OfficeLocation? @relation(fields: [tenantId, officeLocationId], references: [tenantId, id], onDelete: Restrict)
+  manager        Employee?       @relation("EmployeeToManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict)
+  subordinates   Employee[]      @relation("EmployeeToManager")
 
-  attendances     Attendance[]
-  leaveRequests   LeaveRequest[]
-  leaveBalances   LeaveBalance[]
-  payrolls        Payroll[]
-  PerformanceGoal PerformanceGoal[]
+  attendances      Attendance[]
+  leaveRequests    LeaveRequest[]
+  leaveBalances    LeaveBalance[]
+  payrolls         Payroll[]
+  PerformanceGoal  PerformanceGoal[]
+  shiftAssignments ShiftAssignment[]
+  overtimeRequests OvertimeRequest[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId])
@@ -216,20 +253,35 @@ model Department {
 // ==========================================
 
 model Attendance {
-  id         String           @id @default(uuid())
-  tenantId   String           @map("tenant_id")
-  employeeId String           @map("employee_id")
-  date       DateTime         @db.Date
-  checkIn    DateTime?        @map("check_in")
-  checkOut   DateTime?        @map("check_out")
-  status     AttendanceStatus
-  location   String?
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @default(now()) @updatedAt
-  deletedAt  DateTime?
+  id               String           @id @default(uuid())
+  tenantId         String           @map("tenant_id")
+  employeeId       String           @map("employee_id")
+  officeLocationId String?          @map("office_location_id")
+  shiftId          String?          @map("shift_id")
+  date             DateTime         @db.Date
+  checkIn          DateTime?        @map("check_in")
+  checkOut         DateTime?        @map("check_out")
+  checkInLat       Float?           @map("check_in_lat")
+  checkInLng       Float?           @map("check_in_lng")
+  checkOutLat      Float?           @map("check_out_lat")
+  checkOutLng      Float?           @map("check_out_lng")
+  distanceMeters   Int?             @map("distance_meters")
+  selfieObjectPath String?          @map("selfie_object_path")
+  livenessVerified Boolean          @default(false) @map("liveness_verified")
+  livenessMethod   String?          @map("liveness_method")
+  isLate           Boolean          @default(false) @map("is_late")
+  lateMinutes      Int              @default(0) @map("late_minutes")
+  status           AttendanceStatus
+  location         String?
+  notes            String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @default(now()) @updatedAt
+  deletedAt        DateTime?
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee       Employee        @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+  officeLocation OfficeLocation? @relation(fields: [tenantId, officeLocationId], references: [tenantId, id], onDelete: Restrict)
+  shift          Shift?          @relation(fields: [tenantId, shiftId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, employeeId, date])
   @@index([tenantId, deletedAt, date])
@@ -463,4 +515,113 @@ model EmailActivationToken {
   @@index([userId, consumedAt])
   @@index([expiresAt])
   @@map("email_activation_tokens")
+}
+
+model OfficeLocation {
+  id                   String   @id @default(uuid())
+  tenantId             String   @map("tenant_id")
+  name                 String
+  address              String?
+  latitude             Float
+  longitude            Float
+  geofenceRadiusMeters Int      @default(50) @map("geofence_radius_meters")
+  timezone             String   @default("Asia/Jakarta")
+  isActive             Boolean  @default(true) @map("is_active")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @default(now()) @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employees   Employee[]
+  attendances Attendance[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, isActive])
+  @@map("office_locations")
+}
+
+model Shift {
+  id                     String    @id @default(uuid())
+  tenantId               String    @map("tenant_id")
+  name                   String
+  type                   ShiftType @default(MORNING)
+  startTime              String    @map("start_time")
+  endTime                String    @map("end_time")
+  lateGracePeriodMinutes Int       @default(15) @map("late_grace_period_minutes")
+  crossesMidnight        Boolean   @default(false) @map("crosses_midnight")
+  isFlexible             Boolean   @default(false) @map("is_flexible")
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @default(now()) @updatedAt
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignments ShiftAssignment[]
+  attendances Attendance[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("shifts")
+}
+
+model ShiftAssignment {
+  id            String    @id @default(uuid())
+  tenantId      String    @map("tenant_id")
+  employeeId    String    @map("employee_id")
+  shiftId       String    @map("shift_id")
+  effectiveDate DateTime  @map("effective_date") @db.Date
+  endDate       DateTime? @map("end_date") @db.Date
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  shift    Shift    @relation(fields: [tenantId, shiftId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, employeeId, effectiveDate])
+  @@map("shift_assignments")
+}
+
+model ShiftSwapRequest {
+  id               String          @id @default(uuid())
+  tenantId         String          @map("tenant_id")
+  requesterId      String          @map("requester_id")
+  targetEmployeeId String          @map("target_employee_id")
+  requesterShiftId String          @map("requester_shift_id")
+  targetShiftId    String          @map("target_shift_id")
+  swapDate         DateTime        @map("swap_date") @db.Date
+  reason           String?
+  status           ShiftSwapStatus @default(PENDING_TARGET)
+  approvedById     String?         @map("approved_by_id")
+  decidedAt        DateTime?       @map("decided_at")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @default(now()) @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, swapDate, status])
+  @@index([tenantId, requesterId])
+  @@index([tenantId, targetEmployeeId])
+  @@map("shift_swap_requests")
+}
+
+model OvertimeRequest {
+  id                  String          @id @default(uuid())
+  tenantId            String          @map("tenant_id")
+  employeeId          String          @map("employee_id")
+  date                DateTime        @db.Date
+  hours               Float
+  dayType             OvertimeDayType @default(WORKDAY) @map("day_type")
+  reason              String
+  status              OvertimeStatus  @default(PENDING)
+  approvedById        String?         @map("approved_by_id")
+  decidedAt           DateTime?       @map("decided_at")
+  calculatedPayRupiah BigInt?         @map("calculated_pay_rupiah")
+  deletedAt           DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @default(now()) @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, employeeId, date])
+  @@index([tenantId, status])
+  @@map("overtime_requests")
 }

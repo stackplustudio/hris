@@ -6,6 +6,7 @@ export class StorageService {
   private readonly baseUrl: string;
   private readonly secretKey: string;
   private readonly bucket: string;
+  private readonly isTest: boolean;
 
   constructor(config: ConfigService) {
     this.baseUrl = (config.get<string>('SUPABASE_URL') ?? '')
@@ -15,10 +16,11 @@ export class StorageService {
     this.bucket =
       (config.get<string>('STORAGE_BUCKET_PRIVATE') ?? '').trim() ||
       'hris-secure-docs';
+    this.isTest = config.get<string>('NODE_ENV') === 'test';
   }
 
   isConfigured(): boolean {
-    return Boolean(this.baseUrl && this.secretKey);
+    return !this.isTest && Boolean(this.baseUrl && this.secretKey);
   }
 
   private assertConfigured() {
